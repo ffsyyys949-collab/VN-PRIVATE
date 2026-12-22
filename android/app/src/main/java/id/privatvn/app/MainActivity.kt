@@ -20,11 +20,34 @@ import id.privatvn.app.ui.navigation.VaultApp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-class MainActivity : FragmentActivity(), DefaultLifecycleObserver {
+class MainActivity : FragmentActivity() {
 
     private var locked by mutableStateOf(false)
     private lateinit var app: PrivatVnApplication
     private lateinit var hiderManager: AppHiderManager
+
+    private val autoLockObserver = object : DefaultLifecycleObserver {
+        override fun onStop(owner: LifecycleOwner) {
+            lifecycleScope.launch {
+                val current = app.vaultStore.state.first()
+                if (current.hasPin && current.autoLock) {
+                    app.vaultStore.recordBackgroundTime(System.currentTimeMillis())
+                }
+            }
+        }
+
+        override fun onStart(owner: LifecycleOwner) {
+            lifecycleScope.launch {
+                val current = app.vaultStore.state.first()
+                if (current.hasPin && current.autoLock && current.lastBackgroundAt > 0L) {
+                    val elapsed = System.currentTimeMillis() - current.lastBackgroundAt
+                    if (elapsed >= current.timeout.durationMs) {
+                        locked = true
+                    }
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,7 +57,7 @@ class MainActivity : FragmentActivity(), DefaultLifecycleObserver {
         )
         app = application as PrivatVnApplication
         hiderManager = AppHiderManager(this)
-        lifecycle.addObserver(this)
+        lifecycle.addObserver(autoLockObserver)
 
         setContent {
             val state by app.vaultStore.state.collectAsState(initial = VaultState())
@@ -44,7 +67,12 @@ class MainActivity : FragmentActivity(), DefaultLifecycleObserver {
                 isLocked = locked,
                 hiderManager = hiderManager,
                 store = app.vaultStore,
-                onUnlockSuccess = { locked = false },
+                onUnlockSuccess = {
+                    locked = false
+                    lifecycleScope.launch {
+                        app.vaultStore.recordBackgroundTime(0L)
+                    }
+                },
                 onLockNow = { if (state.hasPin) locked = true },
                 onRequestBiometric = { onSuccess, onError ->
                     if (BiometricHelper.canAuthenticate(this)) {
@@ -54,27 +82,6 @@ class MainActivity : FragmentActivity(), DefaultLifecycleObserver {
                     }
                 }
             )
-        }
-    }
-
-    override fun onStop(owner: LifecycleOwner) {
-        lifecycleScope.launch {
-            val current = app.vaultStore.state.first()
-            if (current.hasPin && current.autoLock) {
-                app.vaultStore.recordBackgroundTime(System.currentTimeMillis())
-            }
-        }
-    }
-
-    override fun onStart(owner: LifecycleOwner) {
-        lifecycleScope.launch {
-            val current = app.vaultStore.state.first()
-            if (current.hasPin && current.autoLock && current.lastBackgroundAt > 0L) {
-                val elapsed = System.currentTimeMillis() - current.lastBackgroundAt
-                if (elapsed >= current.timeout.durationMs) {
-                    locked = true
-                }
-            }
         }
     }
 }
