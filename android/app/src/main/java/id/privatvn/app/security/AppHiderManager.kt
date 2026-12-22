@@ -5,10 +5,20 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+enum class HideMethod(val label: String) {
+    DEVICE_OWNER("Tersembunyi Total (Device Owner)"),
+    ROOT("Tersembunyi Total (Root)"),
+    VAULT_ONLY("Tersimpan di Brankas")
+}
 
 sealed interface HideResult {
     data object HiddenViaDeviceOwner : HideResult
-    data object SavedInVaultNormalMode : HideResult
+    data object HiddenViaRoot : HideResult
+    data object SavedInVaultNeedsPrivilege : HideResult
     data class Error(val message: String) : HideResult
 }
 
@@ -21,37 +31,71 @@ class AppHiderManager(private val context: Context) {
         PrivatDeviceAdminReceiver.componentName(context)
 
     fun isDeviceOwnerActive(): Boolean =
-        dpm.isDeviceOwnerApp(context.packageName)
+        runCatching { dpm.isDeviceOwnerApp(context.packageName) }.getOrDefault(false)
 
-    fun hideApplication(packageName: String, useDeviceOwner: Boolean): HideResult {
-        if (useDeviceOwner && isDeviceOwnerActive()) {
-            return try {
-                val success = dpm.setApplicationHidden(adminComponent, packageName, true)
-                if (success) HideResult.HiddenViaDeviceOwner
-                else HideResult.Error("Sistem menolak menyembunyikan $packageName")
+    fun isRootBinaryPresent(): Boolean {
+        val paths = arrayOf(
+            "/system/bin/su",
+            "/system/xbin/su",
+            "/sbin/su",
+            "/su/bin/su",
+            "/system/sd/xbin/su"
+        )
+        return paths.any { File(it).exists() }
+    }
+
+    suspend fun hideApplication(
+        packageName: String,
+        allowRootFallback: Boolean = true
+    ): HideResult = withContext(Dispatchers.IO) {
+        // 1. Real system-level total hide via Android Device Owner
+        if (isDeviceOwnerActive()) {
+            return@withContext try {
+                val ok = dpm.setApplicationHidden(adminComponent, packageName, true)
+                if (ok) {
+                    HideResult.HiddenViaDeviceOwner
+                } else {
+                    HideResult.Error("Sistem menolak menyembunyikan $packageName")
+                }
             } catch (e: SecurityException) {
                 HideResult.Error(e.message ?: "Izin Device Owner tidak mencukupi")
             }
         }
-        return HideResult.SavedInVaultNormalMode
-    }
 
-    fun unhideApplication(packageName: String): Boolean {
-        if (isDeviceOwnerActive()) {
-            return try {
-                dpm.setApplicationHidden(adminComponent, packageName, false)
-            } catch (_: SecurityException) {
-                false
+        // 2. Real system-level total hide via Root (only if device is actually rooted)
+        if (allowRootFallback && isRootBinaryPresent()) {
+            val disabled = runRootCommand("pm disable-user --user 0 $packageName")
+            if (disabled) {
+                return@withContext HideResult.HiddenViaRoot
             }
         }
-        return true
+
+        // 3. Honest fallback: saved inside PRIVAT VN vault; needs Device Owner/Root/ADB to erase from launcher
+        HideResult.SavedInVaultNeedsPrivilege
     }
 
-    fun launchFromVault(packageName: String): Boolean {
-        if (isDeviceOwnerActive()) {
-            runCatching {
-                dpm.setApplicationHidden(adminComponent, packageName, false)
+    suspend fun unhideApplication(packageName: String, method: String = ""): Boolean =
+        withContext(Dispatchers.IO) {
+            if (isDeviceOwnerActive()) {
+                val ok = runCatching {
+                    dpm.setApplicationHidden(adminComponent, packageName, false)
+                }.getOrDefault(false)
+                if (ok) return@withContext true
             }
+
+            if (method == HideMethod.ROOT.name || isRootBinaryPresent()) {
+                if (runRootCommand("pm enable $packageName")) {
+                    return@withContext true
+                }
+            }
+
+            true
+        }
+
+    suspend fun launchFromVault(packageName: String, method: String = ""): Boolean {
+        // Ensure package is temporarily unhidden so Android can start its activity
+        if (isDeviceOwnerActive() || method == HideMethod.DEVICE_OWNER.name || method == HideMethod.ROOT.name) {
+            unhideApplication(packageName, method)
         }
         val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
             ?: return false
@@ -75,4 +119,18 @@ class AppHiderManager(private val context: Context) {
             PackageManager.DONT_KILL_APP
         )
     }
+
+    fun buildAdbHideCommand(packageName: String): String =
+        "adb shell pm disable-user --user 0 $packageName"
+
+    fun buildAdbUnhideCommand(packageName: String): String =
+        "adb shell pm enable $packageName"
+
+    fun buildDeviceOwnerCommand(): String =
+        "adb shell dpm set-device-owner ${context.packageName}/.security.PrivatDeviceAdminReceiver"
+
+    private fun runRootCommand(cmd: String): Boolean = runCatching {
+        val process = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
+        process.waitFor() == 0
+    }.getOrDefault(false)
 }

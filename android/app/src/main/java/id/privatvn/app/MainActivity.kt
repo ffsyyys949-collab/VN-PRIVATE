@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import id.privatvn.app.data.VaultState
 import id.privatvn.app.security.AppHiderManager
 import id.privatvn.app.security.BiometricHelper
+import id.privatvn.app.security.HideResult
 import id.privatvn.app.ui.navigation.VaultApp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -39,6 +40,18 @@ class MainActivity : FragmentActivity() {
         override fun onStart(owner: LifecycleOwner) {
             lifecycleScope.launch {
                 val current = app.vaultStore.state.first()
+
+                // Auto re-hide app from launcher when returning to PRIVAT VN
+                val rehidePkg = current.pendingRehidePkg
+                if (!rehidePkg.isNullOrBlank() && current.autoRehideOnReturn) {
+                    val result = hiderManager.hideApplication(rehidePkg, allowRootFallback = true)
+                    if (result is HideResult.HiddenViaDeviceOwner || result is HideResult.HiddenViaRoot) {
+                        app.vaultStore.setPendingRehidePackage(null)
+                    } else {
+                        app.vaultStore.setPendingRehidePackage(null)
+                    }
+                }
+
                 if (current.hasPin && current.autoLock && current.lastBackgroundAt > 0L) {
                     val elapsed = System.currentTimeMillis() - current.lastBackgroundAt
                     if (elapsed >= current.timeout.durationMs) {
@@ -67,6 +80,7 @@ class MainActivity : FragmentActivity() {
                 isLocked = locked,
                 hiderManager = hiderManager,
                 store = app.vaultStore,
+                mediaVault = app.mediaVault,
                 onUnlockSuccess = {
                     locked = false
                     lifecycleScope.launch {

@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import {
+  Check,
   ChevronLeft,
+  Copy,
   ExternalLink,
   Eye,
   Plus,
@@ -30,6 +32,7 @@ export function HiddenAppsScreen({
 }: HiddenAppsScreenProps) {
   const [query, setQuery] = useState('');
   const [selectedForMenu, setSelectedForMenu] = useState<AppItem | null>(null);
+  const [copiedPkg, setCopiedPkg] = useState(false);
   const longPressTimer = useRef<number | null>(null);
   const longPressTriggered = useRef(false);
 
@@ -224,6 +227,24 @@ export function HiddenAppsScreen({
               >
                 <ExternalLink className="h-4 w-4" />
                 <span>Buka Aplikasi</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  const cmd = `adb shell pm disable-user --user 0 ${selectedForMenu.packageName}`;
+                  try {
+                    await navigator.clipboard.writeText(cmd);
+                    setCopiedPkg(true);
+                    window.setTimeout(() => setCopiedPkg(false), 1800);
+                  } catch {
+                    setCopiedPkg(false);
+                  }
+                }}
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-emerald-300/35 bg-emerald-500/15 text-xs font-semibold text-emerald-100 transition-colors hover:bg-emerald-500/25"
+              >
+                {copiedPkg ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                <span>{copiedPkg ? 'Perintah ADB Hide Disalin' : 'Salin Perintah ADB Hide'}</span>
               </button>
 
               <button

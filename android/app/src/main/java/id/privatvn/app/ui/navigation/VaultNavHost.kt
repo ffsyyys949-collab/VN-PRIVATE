@@ -9,13 +9,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import id.privatvn.app.data.HiddenAppRecord
+import id.privatvn.app.data.MediaVaultManager
 import id.privatvn.app.data.VaultState
 import id.privatvn.app.data.VaultStore
 import id.privatvn.app.security.AppHiderManager
+import id.privatvn.app.security.HideMethod
+import id.privatvn.app.security.HideResult
 import id.privatvn.app.security.PinCrypto
 import id.privatvn.app.ui.screens.AddAppsScreen
 import id.privatvn.app.ui.screens.HiddenAppsScreen
 import id.privatvn.app.ui.screens.HomeScreen
+import id.privatvn.app.ui.screens.MediaVaultScreen
 import id.privatvn.app.ui.screens.PinMode
 import id.privatvn.app.ui.screens.PinScreen
 import id.privatvn.app.ui.screens.SettingsScreen
@@ -29,6 +33,7 @@ private sealed interface VaultRoute {
     data object Unlock : VaultRoute
     data object Home : VaultRoute
     data object Hidden : VaultRoute
+    data object Media : VaultRoute
     data object Add : VaultRoute
     data object Settings : VaultRoute
     data object PinCreate : VaultRoute
@@ -44,6 +49,7 @@ fun VaultApp(
     isLocked: Boolean,
     hiderManager: AppHiderManager,
     store: VaultStore,
+    mediaVault: MediaVaultManager,
     onUnlockSuccess: () -> Unit,
     onLockNow: () -> Unit,
     onRequestBiometric: (() -> Unit, (String) -> Unit) -> Unit
@@ -52,6 +58,8 @@ fun VaultApp(
     val latestState by rememberUpdatedState(state)
     var route by remember { mutableStateOf<VaultRoute>(VaultRoute.Splash) }
     var pendingPin by remember { mutableStateOf<String?>(null) }
+
+    val totalHideAvailable = hiderManager.isDeviceOwnerActive() || hiderManager.isRootBinaryPresent()
 
     // Hardware/gesture back button handling
     BackHandler(enabled = route !is VaultRoute.Splash && route !is VaultRoute.Home && route !is VaultRoute.Unlock && !(isLocked && state.hasPin)) {
@@ -128,10 +136,12 @@ fun VaultApp(
                 HomeScreen(
                     appName = state.appName,
                     hiddenCount = state.hiddenApps.size,
+                    mediaCount = state.mediaItems.size,
                     hasPin = state.hasPin,
                     transparency = state.transparency,
-                    deviceOwnerMode = state.deviceOwnerMode,
+                    totalHideActive = totalHideAvailable,
                     onHiddenApps = { route = VaultRoute.Hidden },
+                    onMediaVault = { route = VaultRoute.Media },
                     onAddApps = { route = VaultRoute.Add },
                     onSettings = { route = VaultRoute.Settings },
                     onLockNow = if (state.hasPin) onLockNow else null
@@ -142,26 +152,55 @@ fun VaultApp(
                 HiddenAppsScreen(
                     hiddenApps = state.hiddenApps,
                     transparency = state.transparency,
+                    hiderManager = hiderManager,
                     onBack = { route = VaultRoute.Home },
                     onAddClick = { route = VaultRoute.Add },
                     onLaunch = { app ->
-                        val launched = hiderManager.launchFromVault(app.packageName)
-                        val msg = if (launched) {
-                            "Aplikasi ${app.appName} berhasil dibuka."
-                        } else {
-                            "Aplikasi ${app.appName} tidak dapat dibuka."
+                        scope.launch {
+                            val wasSystemHidden =
+                                app.hideMethod == HideMethod.DEVICE_OWNER.name ||
+                                    app.hideMethod == HideMethod.ROOT.name
+                            val launched = hiderManager.launchFromVault(app.packageName, app.hideMethod)
+                            if (launched && wasSystemHidden && latestState.autoRehideOnReturn) {
+                                store.setPendingRehidePackage(app.packageName)
+                            }
+                            val msg = if (launched) {
+                                if (wasSystemHidden && latestState.autoRehideOnReturn) {
+                                    "Aplikasi ${app.appName} dibuka. Akan disembunyikan ulang otomatis saat kembali."
+                                } else {
+                                    "Aplikasi ${app.appName} berhasil dibuka."
+                                }
+                            } else {
+                                "Aplikasi ${app.appName} tidak dapat dibuka."
+                            }
+                            route = VaultRoute.Success(msg, VaultRoute.Hidden)
                         }
-                        route = VaultRoute.Success(msg, VaultRoute.Hidden)
                     },
                     onUnhide = { app ->
-                        hiderManager.unhideApplication(app.packageName)
-                        scope.launch { store.removeHiddenApp(app.packageName) }
+                        scope.launch {
+                            hiderManager.unhideApplication(app.packageName, app.hideMethod)
+                            store.removeHiddenApp(app.packageName)
+                        }
                     },
                     onOpenAll = {
-                        state.hiddenApps.forEach { hiderManager.unhideApplication(it.packageName) }
-                        scope.launch { store.clearHiddenApps() }
-                        route = VaultRoute.Success("Semua aplikasi berhasil dibuka.", VaultRoute.Home)
+                        scope.launch {
+                            state.hiddenApps.forEach {
+                                hiderManager.unhideApplication(it.packageName, it.hideMethod)
+                            }
+                            store.clearHiddenApps()
+                            route = VaultRoute.Success("Semua aplikasi berhasil dibuka & dikembalikan ke beranda.", VaultRoute.Home)
+                        }
                     }
+                )
+            }
+
+            is VaultRoute.Media -> {
+                MediaVaultScreen(
+                    mediaItems = state.mediaItems,
+                    transparency = state.transparency,
+                    mediaVault = mediaVault,
+                    store = store,
+                    onBack = { route = VaultRoute.Home }
                 )
             }
 
@@ -169,24 +208,43 @@ fun VaultApp(
                 AddAppsScreen(
                     alreadyHidden = state.hiddenApps.map { it.packageName }.toSet(),
                     transparency = state.transparency,
+                    totalHideActive = totalHideAvailable,
                     onBack = { route = VaultRoute.Home },
                     onAddSelected = { selected ->
                         scope.launch {
-                            selected.forEach {
-                                hiderManager.hideApplication(it.packageName, state.deviceOwnerMode)
-                            }
-                            store.addHiddenApps(
-                                selected.map {
-                                    HiddenAppRecord(
-                                        packageName = it.packageName,
-                                        appName = it.appName
-                                    )
+                            var systemHiddenCount = 0
+                            val records = mutableListOf<HiddenAppRecord>()
+                            selected.forEach { app ->
+                                val res = hiderManager.hideApplication(app.packageName, allowRootFallback = true)
+                                val method = when (res) {
+                                    is HideResult.HiddenViaDeviceOwner -> {
+                                        systemHiddenCount++
+                                        HideMethod.DEVICE_OWNER.name
+                                    }
+                                    is HideResult.HiddenViaRoot -> {
+                                        systemHiddenCount++
+                                        HideMethod.ROOT.name
+                                    }
+                                    else -> HideMethod.VAULT_ONLY.name
                                 }
-                            )
-                            route = VaultRoute.Success(
-                                "${selected.size} aplikasi berhasil ditambahkan.",
-                                VaultRoute.Hidden
-                            )
+                                records.add(
+                                    HiddenAppRecord(
+                                        packageName = app.packageName,
+                                        appName = app.appName,
+                                        hideMethod = method
+                                    )
+                                )
+                            }
+                            store.addHiddenApps(records)
+                            val msg = when {
+                                systemHiddenCount == selected.size ->
+                                    "${selected.size} aplikasi disembunyikan total dari beranda perangkat."
+                                systemHiddenCount > 0 ->
+                                    "$systemHiddenCount dari ${selected.size} disembunyikan total. Sisanya tersimpan di brankas."
+                                else ->
+                                    "${selected.size} aplikasi ditambahkan ke brankas. Aktifkan Device Owner / Root agar hilang total dari launcher."
+                            }
+                            route = VaultRoute.Success(msg, VaultRoute.Hidden)
                         }
                     }
                 )
@@ -195,6 +253,9 @@ fun VaultApp(
             is VaultRoute.Settings -> {
                 SettingsScreen(
                     state = state,
+                    deviceOwnerActive = hiderManager.isDeviceOwnerActive(),
+                    rootPresent = hiderManager.isRootBinaryPresent(),
+                    deviceOwnerCommand = hiderManager.buildDeviceOwnerCommand(),
                     onBack = { route = VaultRoute.Home },
                     onCreatePin = {
                         pendingPin = null
@@ -218,7 +279,7 @@ fun VaultApp(
                         scope.launch { store.setHideIcon(it) }
                     },
                     onAppNameChange = { scope.launch { store.setAppName(it) } },
-                    onDeviceOwnerChange = { scope.launch { store.setDeviceOwnerMode(it) } }
+                    onAutoRehideChange = { scope.launch { store.setAutoRehideOnReturn(it) } }
                 )
             }
 

@@ -2,6 +2,7 @@ export type ScreenRoute =
   | 'splash'
   | 'home'
   | 'hidden'
+  | 'media'
   | 'add'
   | 'settings'
   | 'pin'

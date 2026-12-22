@@ -263,7 +263,7 @@ fun PadlockShieldLogo(size: Dp = 118.dp, modifier: Modifier = Modifier) {
   {
     path: "app/src/main/java/id/privatvn/app/ui/navigation/VaultNavHost.kt",
     group: "UI Jetpack Compose",
-    description: "Navigasi state-machine VaultApp bebas Navigation-Compose",
+    description: "Navigasi state-machine VaultApp termasuk rute Foto & Video",
     content: `package id.privatvn.app.ui.navigation
 
 import androidx.activity.compose.BackHandler
@@ -275,13 +275,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import id.privatvn.app.data.HiddenAppRecord
+import id.privatvn.app.data.MediaVaultManager
 import id.privatvn.app.data.VaultState
 import id.privatvn.app.data.VaultStore
 import id.privatvn.app.security.AppHiderManager
+import id.privatvn.app.security.HideMethod
+import id.privatvn.app.security.HideResult
 import id.privatvn.app.security.PinCrypto
 import id.privatvn.app.ui.screens.AddAppsScreen
 import id.privatvn.app.ui.screens.HiddenAppsScreen
 import id.privatvn.app.ui.screens.HomeScreen
+import id.privatvn.app.ui.screens.MediaVaultScreen
 import id.privatvn.app.ui.screens.PinMode
 import id.privatvn.app.ui.screens.PinScreen
 import id.privatvn.app.ui.screens.SettingsScreen
@@ -295,6 +299,7 @@ private sealed interface VaultRoute {
     data object Unlock : VaultRoute
     data object Home : VaultRoute
     data object Hidden : VaultRoute
+    data object Media : VaultRoute
     data object Add : VaultRoute
     data object Settings : VaultRoute
     data object PinCreate : VaultRoute
@@ -310,6 +315,7 @@ fun VaultApp(
     isLocked: Boolean,
     hiderManager: AppHiderManager,
     store: VaultStore,
+    mediaVault: MediaVaultManager,
     onUnlockSuccess: () -> Unit,
     onLockNow: () -> Unit,
     onRequestBiometric: (() -> Unit, (String) -> Unit) -> Unit
@@ -318,6 +324,8 @@ fun VaultApp(
     val latestState by rememberUpdatedState(state)
     var route by remember { mutableStateOf<VaultRoute>(VaultRoute.Splash) }
     var pendingPin by remember { mutableStateOf<String?>(null) }
+
+    val totalHideAvailable = hiderManager.isDeviceOwnerActive() || hiderManager.isRootBinaryPresent()
 
     // Hardware/gesture back button handling
     BackHandler(enabled = route !is VaultRoute.Splash && route !is VaultRoute.Home && route !is VaultRoute.Unlock && !(isLocked && state.hasPin)) {
@@ -394,10 +402,12 @@ fun VaultApp(
                 HomeScreen(
                     appName = state.appName,
                     hiddenCount = state.hiddenApps.size,
+                    mediaCount = state.mediaItems.size,
                     hasPin = state.hasPin,
                     transparency = state.transparency,
-                    deviceOwnerMode = state.deviceOwnerMode,
+                    totalHideActive = totalHideAvailable,
                     onHiddenApps = { route = VaultRoute.Hidden },
+                    onMediaVault = { route = VaultRoute.Media },
                     onAddApps = { route = VaultRoute.Add },
                     onSettings = { route = VaultRoute.Settings },
                     onLockNow = if (state.hasPin) onLockNow else null
@@ -408,26 +418,55 @@ fun VaultApp(
                 HiddenAppsScreen(
                     hiddenApps = state.hiddenApps,
                     transparency = state.transparency,
+                    hiderManager = hiderManager,
                     onBack = { route = VaultRoute.Home },
                     onAddClick = { route = VaultRoute.Add },
                     onLaunch = { app ->
-                        val launched = hiderManager.launchFromVault(app.packageName)
-                        val msg = if (launched) {
-                            "Aplikasi \${app.appName} berhasil dibuka."
-                        } else {
-                            "Aplikasi \${app.appName} tidak dapat dibuka."
+                        scope.launch {
+                            val wasSystemHidden =
+                                app.hideMethod == HideMethod.DEVICE_OWNER.name ||
+                                    app.hideMethod == HideMethod.ROOT.name
+                            val launched = hiderManager.launchFromVault(app.packageName, app.hideMethod)
+                            if (launched && wasSystemHidden && latestState.autoRehideOnReturn) {
+                                store.setPendingRehidePackage(app.packageName)
+                            }
+                            val msg = if (launched) {
+                                if (wasSystemHidden && latestState.autoRehideOnReturn) {
+                                    "Aplikasi \${app.appName} dibuka. Akan disembunyikan ulang otomatis saat kembali."
+                                } else {
+                                    "Aplikasi \${app.appName} berhasil dibuka."
+                                }
+                            } else {
+                                "Aplikasi \${app.appName} tidak dapat dibuka."
+                            }
+                            route = VaultRoute.Success(msg, VaultRoute.Hidden)
                         }
-                        route = VaultRoute.Success(msg, VaultRoute.Hidden)
                     },
                     onUnhide = { app ->
-                        hiderManager.unhideApplication(app.packageName)
-                        scope.launch { store.removeHiddenApp(app.packageName) }
+                        scope.launch {
+                            hiderManager.unhideApplication(app.packageName, app.hideMethod)
+                            store.removeHiddenApp(app.packageName)
+                        }
                     },
                     onOpenAll = {
-                        state.hiddenApps.forEach { hiderManager.unhideApplication(it.packageName) }
-                        scope.launch { store.clearHiddenApps() }
-                        route = VaultRoute.Success("Semua aplikasi berhasil dibuka.", VaultRoute.Home)
+                        scope.launch {
+                            state.hiddenApps.forEach {
+                                hiderManager.unhideApplication(it.packageName, it.hideMethod)
+                            }
+                            store.clearHiddenApps()
+                            route = VaultRoute.Success("Semua aplikasi berhasil dibuka & dikembalikan ke beranda.", VaultRoute.Home)
+                        }
                     }
+                )
+            }
+
+            is VaultRoute.Media -> {
+                MediaVaultScreen(
+                    mediaItems = state.mediaItems,
+                    transparency = state.transparency,
+                    mediaVault = mediaVault,
+                    store = store,
+                    onBack = { route = VaultRoute.Home }
                 )
             }
 
@@ -435,24 +474,43 @@ fun VaultApp(
                 AddAppsScreen(
                     alreadyHidden = state.hiddenApps.map { it.packageName }.toSet(),
                     transparency = state.transparency,
+                    totalHideActive = totalHideAvailable,
                     onBack = { route = VaultRoute.Home },
                     onAddSelected = { selected ->
                         scope.launch {
-                            selected.forEach {
-                                hiderManager.hideApplication(it.packageName, state.deviceOwnerMode)
-                            }
-                            store.addHiddenApps(
-                                selected.map {
-                                    HiddenAppRecord(
-                                        packageName = it.packageName,
-                                        appName = it.appName
-                                    )
+                            var systemHiddenCount = 0
+                            val records = mutableListOf<HiddenAppRecord>()
+                            selected.forEach { app ->
+                                val res = hiderManager.hideApplication(app.packageName, allowRootFallback = true)
+                                val method = when (res) {
+                                    is HideResult.HiddenViaDeviceOwner -> {
+                                        systemHiddenCount++
+                                        HideMethod.DEVICE_OWNER.name
+                                    }
+                                    is HideResult.HiddenViaRoot -> {
+                                        systemHiddenCount++
+                                        HideMethod.ROOT.name
+                                    }
+                                    else -> HideMethod.VAULT_ONLY.name
                                 }
-                            )
-                            route = VaultRoute.Success(
-                                "\${selected.size} aplikasi berhasil ditambahkan.",
-                                VaultRoute.Hidden
-                            )
+                                records.add(
+                                    HiddenAppRecord(
+                                        packageName = app.packageName,
+                                        appName = app.appName,
+                                        hideMethod = method
+                                    )
+                                )
+                            }
+                            store.addHiddenApps(records)
+                            val msg = when {
+                                systemHiddenCount == selected.size ->
+                                    "\${selected.size} aplikasi disembunyikan total dari beranda perangkat."
+                                systemHiddenCount > 0 ->
+                                    "$systemHiddenCount dari \${selected.size} disembunyikan total. Sisanya tersimpan di brankas."
+                                else ->
+                                    "\${selected.size} aplikasi ditambahkan ke brankas. Aktifkan Device Owner / Root agar hilang total dari launcher."
+                            }
+                            route = VaultRoute.Success(msg, VaultRoute.Hidden)
                         }
                     }
                 )
@@ -461,6 +519,9 @@ fun VaultApp(
             is VaultRoute.Settings -> {
                 SettingsScreen(
                     state = state,
+                    deviceOwnerActive = hiderManager.isDeviceOwnerActive(),
+                    rootPresent = hiderManager.isRootBinaryPresent(),
+                    deviceOwnerCommand = hiderManager.buildDeviceOwnerCommand(),
                     onBack = { route = VaultRoute.Home },
                     onCreatePin = {
                         pendingPin = null
@@ -484,7 +545,7 @@ fun VaultApp(
                         scope.launch { store.setHideIcon(it) }
                     },
                     onAppNameChange = { scope.launch { store.setAppName(it) } },
-                    onDeviceOwnerChange = { scope.launch { store.setDeviceOwnerMode(it) } }
+                    onAutoRehideChange = { scope.launch { store.setAutoRehideOnReturn(it) } }
                 )
             }
 
@@ -807,9 +868,576 @@ private fun DarkIconKeypadButton(onClick: () -> Unit, content: @Composable () ->
 `,
   },
   {
+    path: "app/src/main/java/id/privatvn/app/ui/screens/MediaVaultScreen.kt",
+    group: "UI Jetpack Compose",
+    description: "Brankas Foto & Video lengkap (picker, viewer, video player, restore)",
+    content: `package id.privatvn.app.ui.screens
+
+import android.app.Activity
+import android.graphics.Bitmap
+import android.net.Uri
+import android.widget.MediaController
+import android.widget.VideoView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RestoreFromTrash
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import id.privatvn.app.data.DeleteOriginalResult
+import id.privatvn.app.data.MediaType
+import id.privatvn.app.data.MediaVaultManager
+import id.privatvn.app.data.MediaVaultRecord
+import id.privatvn.app.data.VaultStore
+import id.privatvn.app.ui.theme.ObsidianColors
+import id.privatvn.app.ui.theme.darkGlassCard
+import kotlinx.coroutines.launch
+
+private enum class MediaFilter(val label: String) {
+    ALL("Semua"),
+    PHOTO("Foto"),
+    VIDEO("Video")
+}
+
+private fun formatFileSize(bytes: Long): String {
+    if (bytes < 1024L) return "$bytes B"
+    val kb = bytes / 1024.0
+    if (kb < 1024.0) return String.format("%.0f KB", kb)
+    val mb = kb / 1024.0
+    return String.format("%.1f MB", mb)
+}
+
+@Composable
+fun MediaVaultScreen(
+    mediaItems: List<MediaVaultRecord>,
+    transparency: Float,
+    mediaVault: MediaVaultManager,
+    store: VaultStore,
+    onBack: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var filter by remember { mutableStateOf(MediaFilter.ALL) }
+    var activeItem by remember { mutableStateOf<MediaVaultRecord?>(null) }
+    var confirmDeleteItem by remember { mutableStateOf<MediaVaultRecord?>(null) }
+    var statusNotice by remember { mutableStateOf<String?>(null) }
+    var isImporting by remember { mutableStateOf(false) }
+
+    val deleteOriginalLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        statusNotice = if (result.resultCode == Activity.RESULT_OK) {
+            "File asli berhasil dihapus dari Galeri."
+        } else {
+            "Tersimpan di brankas. File asli masih di Galeri."
+        }
+    }
+
+    val pickMediaLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris: List<Uri> ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
+            isImporting = true
+            val imported = mediaVault.importMediaUris(uris)
+            if (imported.isNotEmpty()) {
+                store.addMediaItems(imported)
+                statusNotice = "\${imported.size} file diamankan ke brankas."
+                when (val delRes = mediaVault.tryDeleteOriginals(uris)) {
+                    is DeleteOriginalResult.NeedsUserConfirmation -> {
+                        deleteOriginalLauncher.launch(
+                            IntentSenderRequest.Builder(delRes.intentSender).build()
+                        )
+                    }
+                    is DeleteOriginalResult.Deleted -> {
+                        statusNotice = "\${imported.size} file disembunyikan & dihapus dari Galeri."
+                    }
+                    is DeleteOriginalResult.Skipped -> {
+                        // Already safely saved inside private internal vault
+                    }
+                }
+            } else {
+                statusNotice = "Gagal menyalin media. Coba pilih file lain."
+            }
+            isImporting = false
+        }
+    }
+
+    val filtered = remember(mediaItems, filter) {
+        when (filter) {
+            MediaFilter.ALL -> mediaItems
+            MediaFilter.PHOTO -> mediaItems.filter { it.mediaType == MediaType.PHOTO }
+            MediaFilter.VIDEO -> mediaItems.filter { it.mediaType == MediaType.VIDEO }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(44.dp).darkGlassCard(transparency, 99.dp)
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+            }
+            Text("Foto & Video", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            IconButton(
+                onClick = { pickMediaLauncher.launch(arrayOf("image/*", "video/*")) },
+                modifier = Modifier.size(44.dp).darkGlassCard(transparency, 99.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Tambah Media", tint = Color.White)
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // Filter tabs
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .darkGlassCard(transparency, 16.dp)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            MediaFilter.entries.forEach { tab ->
+                val active = filter == tab
+                val count = when (tab) {
+                    MediaFilter.ALL -> mediaItems.size
+                    MediaFilter.PHOTO -> mediaItems.count { it.mediaType == MediaType.PHOTO }
+                    MediaFilter.VIDEO -> mediaItems.count { it.mediaType == MediaType.VIDEO }
+                }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (active) Color.White else Color.Transparent)
+                        .clickable { filter = tab }
+                ) {
+                    Text(
+                        "\${tab.label} ($count)",
+                        color = if (active) Color(0xFF09090B) else Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        statusNotice?.let { notice ->
+            Spacer(Modifier.height(10.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
+            ) {
+                Text(notice, color = Color.White, fontSize = 11.5.sp, modifier = Modifier.weight(1f))
+                Icon(
+                    Icons.Default.Close,
+                    contentDescription = "Tutup",
+                    tint = ObsidianColors.MutedText,
+                    modifier = Modifier.size(16.dp).clickable { statusNotice = null }
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        if (filtered.isEmpty()) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .darkGlassCard(transparency, 24.dp)
+                        .padding(28.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.08f))
+                    ) {
+                        Icon(
+                            imageVector = if (filter == MediaFilter.VIDEO) Icons.Default.Videocam else Icons.Default.Image,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        "Belum ada media tersembunyi",
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "File disimpan aman di memori privat aplikasi sehingga tidak muncul di Galeri.",
+                        color = ObsidianColors.MutedText,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                items(filtered, key = { it.id }) { item ->
+                    MediaGridTile(
+                        record = item,
+                        mediaVault = mediaVault,
+                        onClick = { activeItem = item }
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color.White)
+                .clickable(enabled = !isImporting) {
+                    pickMediaLauncher.launch(arrayOf("image/*", "video/*"))
+                }
+        ) {
+            Text(
+                text = if (isImporting) "Menyimpan..." else "Tambah Foto / Video",
+                color = Color(0xFF09090B),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+
+    // Full-screen photo viewer or video player
+    activeItem?.let { record ->
+        MediaViewerOverlay(
+            record = record,
+            mediaVault = mediaVault,
+            onClose = { activeItem = null },
+            onRestore = {
+                scope.launch {
+                    val ok = mediaVault.restoreToGallery(record)
+                    if (ok) {
+                        store.removeMediaItem(record.id)
+                        activeItem = null
+                        statusNotice = "\${record.displayName} dikembalikan ke Galeri."
+                    } else {
+                        statusNotice = "Gagal mengembalikan file ke Galeri."
+                    }
+                }
+            },
+            onDeleteRequest = {
+                confirmDeleteItem = record
+            }
+        )
+    }
+
+    confirmDeleteItem?.let { target ->
+        AlertDialog(
+            onDismissRequest = { confirmDeleteItem = null },
+            containerColor = Color(0xFF121318),
+            titleContentColor = Color.White,
+            textContentColor = ObsidianColors.MutedText,
+            title = { Text("Hapus Permanen?") },
+            text = { Text("\${target.displayName} akan dihapus permanen dari brankas dan tidak bisa dikembalikan.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        mediaVault.deletePermanently(target)
+                        store.removeMediaItem(target.id)
+                        confirmDeleteItem = null
+                        activeItem = null
+                        statusNotice = "\${target.displayName} dihapus permanen."
+                    }
+                }) {
+                    Text("Hapus", color = ObsidianColors.DangerText)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteItem = null }) {
+                    Text("Batal", color = Color.White)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun MediaGridTile(
+    record: MediaVaultRecord,
+    mediaVault: MediaVaultManager,
+    onClick: () -> Unit
+) {
+    var thumb by remember(record.id) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(record.id) {
+        thumb = mediaVault.loadThumbnail(record)
+    }
+
+    Box(
+        modifier = Modifier
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF14151A))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+    ) {
+        if (thumb != null) {
+            Image(
+                bitmap = thumb!!.asImageBitmap(),
+                contentDescription = record.displayName,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                Icon(
+                    imageVector = if (record.mediaType == MediaType.VIDEO) Icons.Default.Videocam else Icons.Default.Image,
+                    contentDescription = null,
+                    tint = ObsidianColors.MutedText
+                )
+            }
+        }
+
+        if (record.mediaType == MediaType.VIDEO) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.65f))
+                    .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape)
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = "Video", tint = Color.White, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaViewerOverlay(
+    record: MediaVaultRecord,
+    mediaVault: MediaVaultManager,
+    onClose: () -> Unit,
+    onRestore: () -> Unit,
+    onDeleteRequest: () -> Unit
+) {
+    var fullBitmap by remember(record.id) { mutableStateOf<Bitmap?>(null) }
+    val videoFile = remember(record.id) { mediaVault.getPrivateFile(record) }
+
+    LaunchedEffect(record.id) {
+        if (record.mediaType == MediaType.PHOTO) {
+            fullBitmap = mediaVault.loadFullImage(record)
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xF5050507))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Top bar
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.12f))
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = "Tutup", tint = Color.White)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        record.displayName,
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "\${record.mediaType.label} · \${formatFileSize(record.sizeBytes)}",
+                        color = ObsidianColors.MutedText,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+
+            // Content
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)
+            ) {
+                if (record.mediaType == MediaType.VIDEO) {
+                    AndroidView(
+                        factory = { ctx ->
+                            VideoView(ctx).apply {
+                                val controller = MediaController(ctx)
+                                controller.setAnchorView(this)
+                                setMediaController(controller)
+                                setVideoURI(Uri.fromFile(videoFile))
+                                setOnPreparedListener { mp ->
+                                    mp.isLooping = false
+                                    start()
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    if (fullBitmap != null) {
+                        Image(
+                            bitmap = fullBitmap!!.asImageBitmap(),
+                            contentDescription = record.displayName,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Text("Memuat gambar...", color = ObsidianColors.MutedText, fontSize = 13.sp)
+                    }
+                }
+            }
+
+            // Bottom action bar
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White)
+                        .clickable(onClick = onRestore)
+                ) {
+                    Icon(Icons.Default.RestoreFromTrash, contentDescription = null, tint = Color(0xFF09090B), modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Kembalikan", color = Color(0xFF09090B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0x33EF4444))
+                        .border(1.dp, Color(0x66FCA5A5), RoundedCornerShape(16.dp))
+                        .clickable(onClick = onDeleteRequest)
+                ) {
+                    Icon(Icons.Default.Delete, contentDescription = null, tint = ObsidianColors.DangerText, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Hapus", color = ObsidianColors.DangerText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+`,
+  },
+  {
     path: "app/src/main/java/id/privatvn/app/ui/screens/CoreScreens.kt",
     group: "UI Jetpack Compose",
-    description: "Splash, Beranda, Hidden Apps, Tambah Aplikasi, Pengaturan & Berhasil",
+    description: "Splash, Beranda dual-card, Hidden Apps, Tambah Aplikasi & Pengaturan",
     content: `package id.privatvn.app.ui.screens
 
 import android.graphics.Bitmap
@@ -849,6 +1477,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PermMedia
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
@@ -877,7 +1506,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -890,6 +1521,8 @@ import id.privatvn.app.data.InstalledAppInfo
 import id.privatvn.app.data.InstalledAppsRepository
 import id.privatvn.app.data.LockTimeout
 import id.privatvn.app.data.VaultState
+import id.privatvn.app.security.AppHiderManager
+import id.privatvn.app.security.HideMethod
 import id.privatvn.app.ui.components.PadlockShieldLogo
 import id.privatvn.app.ui.theme.ObsidianColors
 import id.privatvn.app.ui.theme.darkGlassCard
@@ -1020,10 +1653,12 @@ fun SplashScreen(appName: String, onFinished: () -> Unit) {
 fun HomeScreen(
     appName: String,
     hiddenCount: Int,
+    mediaCount: Int,
     hasPin: Boolean,
     transparency: Float,
-    deviceOwnerMode: Boolean,
+    totalHideActive: Boolean,
     onHiddenApps: () -> Unit,
+    onMediaVault: () -> Unit,
     onAddApps: () -> Unit,
     onSettings: () -> Unit,
     onLockNow: (() -> Unit)?
@@ -1042,10 +1677,10 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = if (deviceOwnerMode) "Mode Device Owner" else "Mode Normal",
-                color = ObsidianColors.MutedText,
+                text = if (totalHideActive) "Sembunyi Total Aktif" else "Mode Brankas",
+                color = if (totalHideActive) Color(0xFF6EE7B7) else ObsidianColors.MutedText,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.SemiBold
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onLockNow != null) {
@@ -1073,52 +1708,59 @@ fun HomeScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            PadlockShieldLogo(size = 114.dp)
-            Spacer(Modifier.height(14.dp))
+            PadlockShieldLogo(size = 108.dp)
+            Spacer(Modifier.height(12.dp))
             Text(
                 appName,
                 color = Color.White,
-                fontSize = 28.sp,
+                fontSize = 27.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 3.sp
             )
             Spacer(Modifier.height(4.dp))
-            Text("App Hider & Vault", color = Color(0xFFD4D4D8), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Text("Sembunyikan Aplikasi dengan Aman", color = ObsidianColors.MutedText, fontSize = 12.sp)
+            Text("App Hider & Media Vault", color = Color(0xFFD4D4D8), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text("Sembunyikan Aplikasi, Foto & Video dengan Aman", color = ObsidianColors.MutedText, fontSize = 11.5.sp)
         }
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(22.dp))
 
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier
-                .fillMaxWidth()
-                .darkGlassCard(transparency, 26.dp)
-                .clickable(onClick = onHiddenApps)
-                .padding(horizontal = 22.dp, vertical = 20.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column {
-                Text("Aplikasi Disembunyikan", color = ObsidianColors.MutedText, fontSize = 13.sp)
-                Spacer(Modifier.height(2.dp))
-                Text("$hiddenCount", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)
-            }
-            Box(
-                contentAlignment = Alignment.Center,
+            Column(
                 modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(16.dp))
+                    .weight(1f)
+                    .darkGlassCard(transparency, 24.dp)
+                    .clickable(onClick = onHiddenApps)
+                    .padding(18.dp)
             ) {
-                Icon(Icons.Default.VisibilityOff, contentDescription = null, tint = Color.White)
+                Icon(Icons.Default.VisibilityOff, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("$hiddenCount", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Aplikasi Disembunyikan", color = ObsidianColors.MutedText, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .darkGlassCard(transparency, 24.dp)
+                    .clickable(onClick = onMediaVault)
+                    .padding(18.dp)
+            ) {
+                Icon(Icons.Default.PermMedia, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("$mediaCount", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Foto & Video", color = ObsidianColors.MutedText, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
 
         Spacer(Modifier.height(14.dp))
         DarkActionButton("Hidden Apps", transparency, primary = true, onClick = onHiddenApps)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
+        DarkActionButton("Brankas Foto & Video", transparency, primary = false, onClick = onMediaVault)
+        Spacer(Modifier.height(10.dp))
         DarkActionButton("Tambah Aplikasi", transparency, primary = false, onClick = onAddApps)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1157,6 +1799,7 @@ fun HomeScreen(
 fun HiddenAppsScreen(
     hiddenApps: List<HiddenAppRecord>,
     transparency: Float,
+    hiderManager: AppHiderManager,
     onBack: () -> Unit,
     onAddClick: () -> Unit,
     onLaunch: (HiddenAppRecord) -> Unit,
@@ -1164,6 +1807,7 @@ fun HiddenAppsScreen(
     onOpenAll: () -> Unit
 ) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val repo = remember { InstalledAppsRepository(context) }
     var query by remember { mutableStateOf("") }
     var menuApp by remember { mutableStateOf<HiddenAppRecord?>(null) }
@@ -1195,7 +1839,7 @@ fun HiddenAppsScreen(
         Spacer(Modifier.height(14.dp))
         DarkSearchBar(query, "Cari aplikasi...", transparency) { query = it }
         Spacer(Modifier.height(8.dp))
-        Text("Ketuk untuk membuka · Tekan lama untuk keluarkan", color = ObsidianColors.MutedText, fontSize = 11.5.sp)
+        Text("Ketuk untuk membuka · Tekan lama untuk opsi keluarkan / perintah ADB", color = ObsidianColors.MutedText, fontSize = 11.sp)
         Spacer(Modifier.height(12.dp))
 
         LazyVerticalGrid(
@@ -1206,6 +1850,7 @@ fun HiddenAppsScreen(
         ) {
             items(filtered, key = { it.packageName }) { app ->
                 val icon = remember(app.packageName) { repo.loadIcon(app.packageName) }
+                val isSystemHidden = app.hideMethod == HideMethod.DEVICE_OWNER.name || app.hideMethod == HideMethod.ROOT.name
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
@@ -1217,7 +1862,7 @@ fun HiddenAppsScreen(
                         .padding(12.dp)
                 ) {
                     AppDrawableIcon(icon, app.appName, size = 50.dp)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(7.dp))
                     Text(
                         app.appName,
                         color = Color.White,
@@ -1225,6 +1870,12 @@ fun HiddenAppsScreen(
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        if (isSystemHidden) "Total" else "Brankas",
+                        color = if (isSystemHidden) Color(0xFF6EE7B7) else ObsidianColors.MutedText,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
@@ -1235,13 +1886,32 @@ fun HiddenAppsScreen(
     }
 
     menuApp?.let { target ->
+        val isSystemHidden = target.hideMethod == HideMethod.DEVICE_OWNER.name || target.hideMethod == HideMethod.ROOT.name
         AlertDialog(
             onDismissRequest = { menuApp = null },
             containerColor = Color(0xFF121318),
             titleContentColor = Color.White,
             textContentColor = ObsidianColors.MutedText,
             title = { Text(target.appName) },
-            text = { Text(target.packageName) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(target.packageName, fontSize = 12.sp)
+                    Text(
+                        if (isSystemHidden) "Status: Disembunyikan total dari beranda."
+                        else "Status: Tersimpan di brankas. Gunakan Device Owner/Root atau salin perintah ADB di bawah untuk menghapus dari beranda.",
+                        fontSize = 12.sp,
+                        color = Color(0xFFD4D4D8)
+                    )
+                    if (!isSystemHidden) {
+                        TextButton(onClick = {
+                            clipboard.setText(AnnotatedString(hiderManager.buildAdbHideCommand(target.packageName)))
+                            menuApp = null
+                        }) {
+                            Text("Salin Perintah ADB Hide", color = Color(0xFF6EE7B7))
+                        }
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     menuApp = null
@@ -1262,6 +1932,7 @@ fun HiddenAppsScreen(
 fun AddAppsScreen(
     alreadyHidden: Set<String>,
     transparency: Float,
+    totalHideActive: Boolean,
     onBack: () -> Unit,
     onAddSelected: (List<InstalledAppInfo>) -> Unit
 ) {
@@ -1299,7 +1970,30 @@ fun AddAppsScreen(
             Text("Tambah Aplikasi", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(44.dp))
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (totalHideActive) ObsidianColors.SuccessGlassBg else ObsidianColors.WarningGlassBg)
+                .border(
+                    1.dp,
+                    if (totalHideActive) ObsidianColors.SuccessGlassBorder else ObsidianColors.WarningGlassBorder,
+                    RoundedCornerShape(14.dp)
+                )
+                .padding(horizontal = 12.dp, vertical = 9.dp)
+        ) {
+            Text(
+                text = if (totalHideActive) {
+                    "Otomatis Sembunyi Total: aplikasi yang dipilih langsung hilang dari beranda."
+                } else {
+                    "Belum ada izin Device Owner / Root: aplikasi masuk ke brankas. Aktifkan via ADB di Pengaturan agar hilang total dari beranda."
+                },
+                color = Color.White,
+                fontSize = 11.sp
+            )
+        }
+        Spacer(Modifier.height(12.dp))
         DarkSearchBar(query, "Cari nama atau package...", transparency) { query = it }
         Spacer(Modifier.height(12.dp))
 
@@ -1353,6 +2047,9 @@ fun AddAppsScreen(
 @Composable
 fun SettingsScreen(
     state: VaultState,
+    deviceOwnerActive: Boolean,
+    rootPresent: Boolean,
+    deviceOwnerCommand: String,
     onBack: () -> Unit,
     onCreatePin: () -> Unit,
     onChangePin: () -> Unit,
@@ -1364,8 +2061,10 @@ fun SettingsScreen(
     onTransparencyChange: (Float) -> Unit,
     onHideIconChange: (Boolean) -> Unit,
     onAppNameChange: (String) -> Unit,
-    onDeviceOwnerChange: (Boolean) -> Unit
+    onAutoRehideChange: (Boolean) -> Unit
 ) {
+    val clipboard = LocalClipboardManager.current
+    var copiedAdb by remember { mutableStateOf(false) }
     var showNameDialog by remember { mutableStateOf(false) }
     var draftName by remember(state.appName) { mutableStateOf(state.appName) }
 
@@ -1475,8 +2174,56 @@ fun SettingsScreen(
             )
         }
 
+        Text("Sembunyi Total Otomatis", color = ObsidianColors.MutedText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        SettingSwitchRow("Sembunyikan Ulang Saat Kembali", state.autoRehideOnReturn, state.transparency, onAutoRehideChange)
+
+        Column(modifier = Modifier.fillMaxWidth().darkGlassCard(state.transparency, 20.dp).padding(16.dp)) {
+            Text(
+                text = when {
+                    deviceOwnerActive -> "Status: Device Owner Aktif (Sembunyi Total)"
+                    rootPresent -> "Status: Root Terdeteksi (Sembunyi Total)"
+                    else -> "Status: Belum Ada Izin Sistem (Mode Brankas)"
+                },
+                color = if (deviceOwnerActive || rootPresent) Color(0xFF6EE7B7) else Color(0xFFFCD34D),
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = if (deviceOwnerActive || rootPresent) {
+                    "Setiap aplikasi yang ditambahkan otomatis hilang dari beranda perangkat."
+                } else {
+                    "Jalankan perintah ADB ini di komputer agar aplikasi otomatis hilang total dari beranda:"
+                },
+                color = ObsidianColors.MutedText,
+                fontSize = 11.5.sp
+            )
+            if (!deviceOwnerActive) {
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.Black.copy(alpha = 0.5f))
+                        .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
+                        .padding(10.dp)
+                ) {
+                    Text(deviceOwnerCommand, color = Color.White, fontSize = 10.5.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                DarkActionButton(
+                    label = if (copiedAdb) "Perintah ADB Disalin" else "Salin Perintah Device Owner",
+                    transparency = state.transparency,
+                    primary = false
+                ) {
+                    clipboard.setText(AnnotatedString(deviceOwnerCommand))
+                    copiedAdb = true
+                }
+            }
+        }
+
         Text("Aplikasi", color = ObsidianColors.MutedText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        SettingSwitchRow("Sembunyikan Ikon", state.hideIcon, state.transparency, onHideIconChange)
+        SettingSwitchRow("Sembunyikan Ikon PRIVAT VN", state.hideIcon, state.transparency, onHideIconChange)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1492,7 +2239,6 @@ fun SettingsScreen(
             }
             Text("Ubah", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        SettingSwitchRow("Mode Device Owner", state.deviceOwnerMode, state.transparency, onDeviceOwnerChange)
     }
 
     if (showNameDialog) {

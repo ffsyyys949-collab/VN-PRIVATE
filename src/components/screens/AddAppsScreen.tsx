@@ -92,16 +92,20 @@ export function AddAppsScreen({
         )}
       </div>
 
-      {/* Mode Info Note */}
+      {/* Auto Total-Hide Status Banner */}
       <button
         type="button"
         onClick={onOpenTutorial}
-        className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2.5 text-left text-xs text-zinc-300 transition-colors hover:bg-white/10"
+        className={`mt-3 flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs transition-colors ${
+          hideMode === 'device_owner'
+            ? 'border-emerald-300/35 bg-emerald-500/15 text-emerald-100 hover:bg-emerald-500/20'
+            : 'border-amber-300/35 bg-amber-500/10 text-amber-100 hover:bg-amber-500/15'
+        }`}
       >
         <span>
           {hideMode === 'device_owner'
-            ? 'Device Owner: menyembunyikan paket lewat DevicePolicyManager'
-            : 'Mode Normal: masuk ke Vault + panduan sembunyikan di launcher'}
+            ? 'Otomatis Sembunyi Total: aplikasi langsung hilang dari beranda'
+            : 'Mode Brankas: aktifkan Device Owner / Root agar hilang total dari beranda'}
         </span>
         <span className="shrink-0 font-semibold underline decoration-white/60 underline-offset-2">
           Panduan

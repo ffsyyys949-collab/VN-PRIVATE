@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PermMedia
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
@@ -65,7 +66,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,6 +81,8 @@ import id.privatvn.app.data.InstalledAppInfo
 import id.privatvn.app.data.InstalledAppsRepository
 import id.privatvn.app.data.LockTimeout
 import id.privatvn.app.data.VaultState
+import id.privatvn.app.security.AppHiderManager
+import id.privatvn.app.security.HideMethod
 import id.privatvn.app.ui.components.PadlockShieldLogo
 import id.privatvn.app.ui.theme.ObsidianColors
 import id.privatvn.app.ui.theme.darkGlassCard
@@ -208,10 +213,12 @@ fun SplashScreen(appName: String, onFinished: () -> Unit) {
 fun HomeScreen(
     appName: String,
     hiddenCount: Int,
+    mediaCount: Int,
     hasPin: Boolean,
     transparency: Float,
-    deviceOwnerMode: Boolean,
+    totalHideActive: Boolean,
     onHiddenApps: () -> Unit,
+    onMediaVault: () -> Unit,
     onAddApps: () -> Unit,
     onSettings: () -> Unit,
     onLockNow: (() -> Unit)?
@@ -230,10 +237,10 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = if (deviceOwnerMode) "Mode Device Owner" else "Mode Normal",
-                color = ObsidianColors.MutedText,
+                text = if (totalHideActive) "Sembunyi Total Aktif" else "Mode Brankas",
+                color = if (totalHideActive) Color(0xFF6EE7B7) else ObsidianColors.MutedText,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.SemiBold
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onLockNow != null) {
@@ -261,52 +268,59 @@ fun HomeScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            PadlockShieldLogo(size = 114.dp)
-            Spacer(Modifier.height(14.dp))
+            PadlockShieldLogo(size = 108.dp)
+            Spacer(Modifier.height(12.dp))
             Text(
                 appName,
                 color = Color.White,
-                fontSize = 28.sp,
+                fontSize = 27.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 3.sp
             )
             Spacer(Modifier.height(4.dp))
-            Text("App Hider & Vault", color = Color(0xFFD4D4D8), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Text("Sembunyikan Aplikasi dengan Aman", color = ObsidianColors.MutedText, fontSize = 12.sp)
+            Text("App Hider & Media Vault", color = Color(0xFFD4D4D8), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text("Sembunyikan Aplikasi, Foto & Video dengan Aman", color = ObsidianColors.MutedText, fontSize = 11.5.sp)
         }
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(22.dp))
 
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier
-                .fillMaxWidth()
-                .darkGlassCard(transparency, 26.dp)
-                .clickable(onClick = onHiddenApps)
-                .padding(horizontal = 22.dp, vertical = 20.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column {
-                Text("Aplikasi Disembunyikan", color = ObsidianColors.MutedText, fontSize = 13.sp)
-                Spacer(Modifier.height(2.dp))
-                Text("$hiddenCount", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)
-            }
-            Box(
-                contentAlignment = Alignment.Center,
+            Column(
                 modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(16.dp))
+                    .weight(1f)
+                    .darkGlassCard(transparency, 24.dp)
+                    .clickable(onClick = onHiddenApps)
+                    .padding(18.dp)
             ) {
-                Icon(Icons.Default.VisibilityOff, contentDescription = null, tint = Color.White)
+                Icon(Icons.Default.VisibilityOff, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("$hiddenCount", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Aplikasi Disembunyikan", color = ObsidianColors.MutedText, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .darkGlassCard(transparency, 24.dp)
+                    .clickable(onClick = onMediaVault)
+                    .padding(18.dp)
+            ) {
+                Icon(Icons.Default.PermMedia, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("$mediaCount", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Foto & Video", color = ObsidianColors.MutedText, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
 
         Spacer(Modifier.height(14.dp))
         DarkActionButton("Hidden Apps", transparency, primary = true, onClick = onHiddenApps)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
+        DarkActionButton("Brankas Foto & Video", transparency, primary = false, onClick = onMediaVault)
+        Spacer(Modifier.height(10.dp))
         DarkActionButton("Tambah Aplikasi", transparency, primary = false, onClick = onAddApps)
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -345,6 +359,7 @@ fun HomeScreen(
 fun HiddenAppsScreen(
     hiddenApps: List<HiddenAppRecord>,
     transparency: Float,
+    hiderManager: AppHiderManager,
     onBack: () -> Unit,
     onAddClick: () -> Unit,
     onLaunch: (HiddenAppRecord) -> Unit,
@@ -352,6 +367,7 @@ fun HiddenAppsScreen(
     onOpenAll: () -> Unit
 ) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val repo = remember { InstalledAppsRepository(context) }
     var query by remember { mutableStateOf("") }
     var menuApp by remember { mutableStateOf<HiddenAppRecord?>(null) }
@@ -383,7 +399,7 @@ fun HiddenAppsScreen(
         Spacer(Modifier.height(14.dp))
         DarkSearchBar(query, "Cari aplikasi...", transparency) { query = it }
         Spacer(Modifier.height(8.dp))
-        Text("Ketuk untuk membuka · Tekan lama untuk keluarkan", color = ObsidianColors.MutedText, fontSize = 11.5.sp)
+        Text("Ketuk untuk membuka · Tekan lama untuk opsi keluarkan / perintah ADB", color = ObsidianColors.MutedText, fontSize = 11.sp)
         Spacer(Modifier.height(12.dp))
 
         LazyVerticalGrid(
@@ -394,6 +410,7 @@ fun HiddenAppsScreen(
         ) {
             items(filtered, key = { it.packageName }) { app ->
                 val icon = remember(app.packageName) { repo.loadIcon(app.packageName) }
+                val isSystemHidden = app.hideMethod == HideMethod.DEVICE_OWNER.name || app.hideMethod == HideMethod.ROOT.name
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
@@ -405,7 +422,7 @@ fun HiddenAppsScreen(
                         .padding(12.dp)
                 ) {
                     AppDrawableIcon(icon, app.appName, size = 50.dp)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(7.dp))
                     Text(
                         app.appName,
                         color = Color.White,
@@ -413,6 +430,12 @@ fun HiddenAppsScreen(
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        if (isSystemHidden) "Total" else "Brankas",
+                        color = if (isSystemHidden) Color(0xFF6EE7B7) else ObsidianColors.MutedText,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
@@ -423,13 +446,32 @@ fun HiddenAppsScreen(
     }
 
     menuApp?.let { target ->
+        val isSystemHidden = target.hideMethod == HideMethod.DEVICE_OWNER.name || target.hideMethod == HideMethod.ROOT.name
         AlertDialog(
             onDismissRequest = { menuApp = null },
             containerColor = Color(0xFF121318),
             titleContentColor = Color.White,
             textContentColor = ObsidianColors.MutedText,
             title = { Text(target.appName) },
-            text = { Text(target.packageName) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(target.packageName, fontSize = 12.sp)
+                    Text(
+                        if (isSystemHidden) "Status: Disembunyikan total dari beranda."
+                        else "Status: Tersimpan di brankas. Gunakan Device Owner/Root atau salin perintah ADB di bawah untuk menghapus dari beranda.",
+                        fontSize = 12.sp,
+                        color = Color(0xFFD4D4D8)
+                    )
+                    if (!isSystemHidden) {
+                        TextButton(onClick = {
+                            clipboard.setText(AnnotatedString(hiderManager.buildAdbHideCommand(target.packageName)))
+                            menuApp = null
+                        }) {
+                            Text("Salin Perintah ADB Hide", color = Color(0xFF6EE7B7))
+                        }
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     menuApp = null
@@ -450,6 +492,7 @@ fun HiddenAppsScreen(
 fun AddAppsScreen(
     alreadyHidden: Set<String>,
     transparency: Float,
+    totalHideActive: Boolean,
     onBack: () -> Unit,
     onAddSelected: (List<InstalledAppInfo>) -> Unit
 ) {
@@ -487,7 +530,30 @@ fun AddAppsScreen(
             Text("Tambah Aplikasi", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(44.dp))
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (totalHideActive) ObsidianColors.SuccessGlassBg else ObsidianColors.WarningGlassBg)
+                .border(
+                    1.dp,
+                    if (totalHideActive) ObsidianColors.SuccessGlassBorder else ObsidianColors.WarningGlassBorder,
+                    RoundedCornerShape(14.dp)
+                )
+                .padding(horizontal = 12.dp, vertical = 9.dp)
+        ) {
+            Text(
+                text = if (totalHideActive) {
+                    "Otomatis Sembunyi Total: aplikasi yang dipilih langsung hilang dari beranda."
+                } else {
+                    "Belum ada izin Device Owner / Root: aplikasi masuk ke brankas. Aktifkan via ADB di Pengaturan agar hilang total dari beranda."
+                },
+                color = Color.White,
+                fontSize = 11.sp
+            )
+        }
+        Spacer(Modifier.height(12.dp))
         DarkSearchBar(query, "Cari nama atau package...", transparency) { query = it }
         Spacer(Modifier.height(12.dp))
 
@@ -541,6 +607,9 @@ fun AddAppsScreen(
 @Composable
 fun SettingsScreen(
     state: VaultState,
+    deviceOwnerActive: Boolean,
+    rootPresent: Boolean,
+    deviceOwnerCommand: String,
     onBack: () -> Unit,
     onCreatePin: () -> Unit,
     onChangePin: () -> Unit,
@@ -552,8 +621,10 @@ fun SettingsScreen(
     onTransparencyChange: (Float) -> Unit,
     onHideIconChange: (Boolean) -> Unit,
     onAppNameChange: (String) -> Unit,
-    onDeviceOwnerChange: (Boolean) -> Unit
+    onAutoRehideChange: (Boolean) -> Unit
 ) {
+    val clipboard = LocalClipboardManager.current
+    var copiedAdb by remember { mutableStateOf(false) }
     var showNameDialog by remember { mutableStateOf(false) }
     var draftName by remember(state.appName) { mutableStateOf(state.appName) }
 
@@ -663,8 +734,56 @@ fun SettingsScreen(
             )
         }
 
+        Text("Sembunyi Total Otomatis", color = ObsidianColors.MutedText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        SettingSwitchRow("Sembunyikan Ulang Saat Kembali", state.autoRehideOnReturn, state.transparency, onAutoRehideChange)
+
+        Column(modifier = Modifier.fillMaxWidth().darkGlassCard(state.transparency, 20.dp).padding(16.dp)) {
+            Text(
+                text = when {
+                    deviceOwnerActive -> "Status: Device Owner Aktif (Sembunyi Total)"
+                    rootPresent -> "Status: Root Terdeteksi (Sembunyi Total)"
+                    else -> "Status: Belum Ada Izin Sistem (Mode Brankas)"
+                },
+                color = if (deviceOwnerActive || rootPresent) Color(0xFF6EE7B7) else Color(0xFFFCD34D),
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = if (deviceOwnerActive || rootPresent) {
+                    "Setiap aplikasi yang ditambahkan otomatis hilang dari beranda perangkat."
+                } else {
+                    "Jalankan perintah ADB ini di komputer agar aplikasi otomatis hilang total dari beranda:"
+                },
+                color = ObsidianColors.MutedText,
+                fontSize = 11.5.sp
+            )
+            if (!deviceOwnerActive) {
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.Black.copy(alpha = 0.5f))
+                        .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
+                        .padding(10.dp)
+                ) {
+                    Text(deviceOwnerCommand, color = Color.White, fontSize = 10.5.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                DarkActionButton(
+                    label = if (copiedAdb) "Perintah ADB Disalin" else "Salin Perintah Device Owner",
+                    transparency = state.transparency,
+                    primary = false
+                ) {
+                    clipboard.setText(AnnotatedString(deviceOwnerCommand))
+                    copiedAdb = true
+                }
+            }
+        }
+
         Text("Aplikasi", color = ObsidianColors.MutedText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        SettingSwitchRow("Sembunyikan Ikon", state.hideIcon, state.transparency, onHideIconChange)
+        SettingSwitchRow("Sembunyikan Ikon PRIVAT VN", state.hideIcon, state.transparency, onHideIconChange)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -680,7 +799,6 @@ fun SettingsScreen(
             }
             Text("Ubah", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        SettingSwitchRow("Mode Device Owner", state.deviceOwnerMode, state.transparency, onDeviceOwnerChange)
     }
 
     if (showNameDialog) {

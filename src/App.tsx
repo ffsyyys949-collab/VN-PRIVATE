@@ -26,10 +26,17 @@ import {
   INSTALLED_ANDROID_APPS,
 } from './data/mockInstalledApps';
 import { generateSaltHex, hashPin, verifyPin } from './utils/crypto';
+import {
+  listMediaItems,
+  MediaVaultItem,
+  removeMediaItem,
+  saveMediaFiles,
+} from './utils/mediaVaultDb';
 import { WaterBackdrop } from './components/WaterBackdrop';
 import { SplashScreen } from './components/screens/SplashScreen';
 import { HomeScreen } from './components/screens/HomeScreen';
 import { HiddenAppsScreen } from './components/screens/HiddenAppsScreen';
+import { MediaVaultScreen } from './components/screens/MediaVaultScreen';
 import { AddAppsScreen } from './components/screens/AddAppsScreen';
 import { SettingsScreen } from './components/screens/SettingsScreen';
 import { PinScreen } from './components/screens/PinScreen';
@@ -102,11 +109,17 @@ export default function App() {
   const [pendingPin, setPendingPin] = useState<string | null>(null);
   const [pinReturnTo, setPinReturnTo] = useState<ScreenRoute>('settings');
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [mediaItems, setMediaItems] = useState<MediaVaultItem[]>([]);
   const [successPayload, setSuccessPayload] = useState<SuccessPayload>({
     title: 'Berhasil!',
     message: 'Aplikasi berhasil dibuka.',
     nextScreen: 'home',
   });
+
+  // Load real hidden photos & videos from IndexedDB
+  useEffect(() => {
+    void listMediaItems().then(setMediaItems);
+  }, []);
 
   // Persist vault state (PIN is only ever stored as salted SHA-256 hash)
   useEffect(() => {
@@ -208,9 +221,34 @@ export default function App() {
     }));
     showSuccess({
       title: 'Berhasil!',
-      message: `${packageNames.length} aplikasi berhasil ditambahkan ke brankas.`,
+      message:
+        vault.appOptions.hideMode === 'device_owner'
+          ? `${packageNames.length} aplikasi otomatis disembunyikan total dari beranda.`
+          : `${packageNames.length} aplikasi ditambahkan ke brankas. Di Android dengan Device Owner / Root, ikon langsung hilang total dari beranda.`,
       nextScreen: 'hidden',
     });
+  };
+
+  const handleAddMediaFiles = async (files: FileList) => {
+    const added = await saveMediaFiles(files);
+    if (added.length > 0) {
+      setMediaItems((prev) => [...added, ...prev]);
+    }
+  };
+
+  const handleDeleteMediaItem = async (id: string) => {
+    await removeMediaItem(id);
+    setMediaItems((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleRestoreMediaItem = async (item: MediaVaultItem) => {
+    const url = URL.createObjectURL(item.blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = item.name;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    await handleDeleteMediaItem(item.id);
   };
 
   const startCreatePin = (returnTo: ScreenRoute = 'settings') => {
@@ -387,9 +425,11 @@ export default function App() {
             appName={vault.appOptions.appName}
             iconVariant={vault.appOptions.iconVariant}
             hiddenCount={hiddenApps.length}
+            mediaCount={mediaItems.length}
             hasPin={hasPin}
             hideMode={vault.appOptions.hideMode}
             onOpenHiddenApps={() => setScreen('hidden')}
+            onOpenMediaVault={() => setScreen('media')}
             onOpenAddApps={() => setScreen('add')}
             onOpenSettings={() => setScreen('settings')}
             onGoCreatePin={() => setScreen('settings')}
@@ -406,6 +446,16 @@ export default function App() {
             onOpenAll={handleOpenAllHidden}
             onUnhideApp={handleUnhideSingle}
             onOpenAddApps={() => setScreen('add')}
+          />
+        );
+      case 'media':
+        return (
+          <MediaVaultScreen
+            items={mediaItems}
+            onBack={() => setScreen('home')}
+            onAddFiles={handleAddMediaFiles}
+            onDeleteItem={handleDeleteMediaItem}
+            onRestoreItem={handleRestoreMediaItem}
           />
         );
       case 'add':
@@ -626,19 +676,19 @@ export default function App() {
                     <p className="text-2xl font-extrabold tabular-nums text-white">
                       {hiddenApps.length}
                     </p>
-                    <p className="text-[11px] text-zinc-400">Disembunyikan</p>
+                    <p className="text-[11px] text-zinc-400">Aplikasi</p>
+                  </div>
+                  <div>
+                    <p className="text-2xl font-extrabold tabular-nums text-white">
+                      {mediaItems.length}
+                    </p>
+                    <p className="text-[11px] text-zinc-400">Foto &amp; Video</p>
                   </div>
                   <div>
                     <p className="text-2xl font-extrabold tabular-nums text-white">
                       {vault.appearance.transparency}%
                     </p>
                     <p className="text-[11px] text-zinc-400">Transparansi</p>
-                  </div>
-                  <div>
-                    <p className="text-2xl font-extrabold tabular-nums text-white">
-                      5
-                    </p>
-                    <p className="text-[11px] text-zinc-400">Digit PIN</p>
                   </div>
                 </div>
               </div>
@@ -688,12 +738,12 @@ export default function App() {
               {/* Concise Native Tech Specs */}
               <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 px-1 text-xs text-zinc-300">
                 {[
-                  'Kotlin + Jetpack Compose',
+                  'Auto-Hide Device Owner & Root',
+                  'Brankas Foto & Video Privat',
+                  'Auto-Rehide Saat Kembali',
                   'DataStore Terpadu (Tanpa KSP)',
                   'SHA-256 Salted PIN Hash',
                   'BiometricPrompt Sidik Jari',
-                  'QUERY_ALL_PACKAGES',
-                  'DevicePolicyManager Opsional',
                 ].map((item) => (
                   <div key={item} className="flex items-center gap-2">
                     <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-zinc-200" />
