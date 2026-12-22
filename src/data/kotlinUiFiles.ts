@@ -2,10 +2,9 @@ import { KotlinProjectFile } from './kotlinProjectFiles';
 
 export const KOTLIN_UI_FILES: KotlinProjectFile[] = [
   {
-    path: 'app/src/main/java/id/privatvn/app/ui/theme/GlassTheme.kt',
-    language: 'kotlin',
-    group: 'Tema & Komponen',
-    description: 'Tema biru air transparan, glassmorphism blur (API 31+), gelembung & gelombang bawah',
+    path: "app/src/main/java/id/privatvn/app/ui/theme/GlassTheme.kt",
+    group: "UI Jetpack Compose",
+    description: "Tema hitam obsidian, glassmorphism, gelombang & gelembung",
     content: `package id.privatvn.app.ui.theme
 
 import androidx.compose.animation.core.LinearEasing
@@ -32,25 +31,29 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import id.privatvn.app.data.DarkThemeVariant
 import kotlin.math.sin
 
-object AquaColors {
-    val TopSky = Color(0xFF39B8F3)
-    val MidCerulean = Color(0xFF1479C9)
-    val DeepSapphire = Color(0xFF083D7F)
-    val WhiteGlassBorder = Color(0x88FFFFFF)
-    val AmberGlass = Color(0x55F59E0B)
-    val EmeraldGlass = Color(0x4510B981)
+object ObsidianColors {
+    val PureBlack = Color(0xFF040406)
+    val DeepCharcoal = Color(0xFF0D0F13)
+    val GraphiteTop = Color(0xFF1A1C22)
+    val MutedText = Color(0xFFA1A1AA)
+    val GlassWhite = Color(0xFFFFFFFF)
+    val WarningGlassBg = Color(0x38F59E0B)
+    val WarningGlassBorder = Color(0x88FCD34D)
+    val SuccessGlassBg = Color(0x2E10B981)
+    val SuccessGlassBorder = Color(0x886EE7B7)
+    val DangerText = Color(0xFFFCA5A5)
 }
 
-@Composable
-fun Modifier.glassCard(
+fun Modifier.darkGlassCard(
     transparency: Float = 0.80f,
     cornerRadius: Dp = 24.dp,
-    borderAlpha: Float = 0.45f
+    borderAlpha: Float = 0.22f
 ): Modifier = this
     .clip(RoundedCornerShape(cornerRadius))
-    .background(Color.White.copy(alpha = transparency * 0.22f))
+    .background(Color.White.copy(alpha = (transparency * 0.11f).coerceIn(0.04f, 0.18f)))
     .border(
         width = 1.dp,
         color = Color.White.copy(alpha = borderAlpha),
@@ -58,15 +61,22 @@ fun Modifier.glassCard(
     )
 
 @Composable
-fun WaterGlassBackground(
+fun ObsidianBackdrop(
+    variant: DarkThemeVariant = DarkThemeVariant.OBSIDIAN,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val transition = rememberInfiniteTransition(label = "water")
+    val gradientColors = when (variant) {
+        DarkThemeVariant.OBSIDIAN -> listOf(Color(0xFF141519), Color(0xFF08090C), Color(0xFF020203))
+        DarkThemeVariant.GRAPHITE -> listOf(Color(0xFF20222A), Color(0xFF111318), Color(0xFF07080A))
+        DarkThemeVariant.CHARCOAL -> listOf(Color(0xFF151922), Color(0xFF0B0E14), Color(0xFF040507))
+    }
+
+    val transition = rememberInfiniteTransition(label = "obsidian")
     val wavePhase by transition.animateFloat(
         initialValue = 0f,
         targetValue = (Math.PI * 2).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(9000, easing = LinearEasing),
+            animation = tween(10000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "wave"
@@ -75,7 +85,7 @@ fun WaterGlassBackground(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(14000, easing = LinearEasing),
+            animation = tween(16000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "bubbles"
@@ -84,51 +94,43 @@ fun WaterGlassBackground(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        AquaColors.TopSky,
-                        AquaColors.MidCerulean,
-                        AquaColors.DeepSapphire
-                    )
-                )
-            )
+            .background(Brush.verticalGradient(colors = gradientColors))
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
 
-            // Gelembung air melayang
+            // Subtle faint silver ambient bubbles
             val bubbleSpecs = listOf(
-                Triple(0.14f, 0.08f, 14f),
-                Triple(0.32f, 0.45f, 9f),
-                Triple(0.55f, 0.22f, 18f),
-                Triple(0.74f, 0.65f, 11f),
-                Triple(0.88f, 0.35f, 16f)
+                Triple(0.14f, 0.10f, 12f),
+                Triple(0.32f, 0.48f, 7f),
+                Triple(0.56f, 0.24f, 15f),
+                Triple(0.74f, 0.68f, 9f),
+                Triple(0.88f, 0.34f, 13f)
             )
             bubbleSpecs.forEach { (xRatio, offset, radius) ->
                 val yNorm = (offset - bubbleRise + 1f) % 1f
-                val cx = w * xRatio + sin(wavePhase + xRatio * 8f) * 14f
+                val cx = w * xRatio + sin(wavePhase + xRatio * 7f) * 12f
                 val cy = h * yNorm
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.20f),
+                    color = Color.White.copy(alpha = 0.06f),
                     radius = radius,
                     center = Offset(cx, cy)
                 )
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.48f),
+                    color = Color.White.copy(alpha = 0.14f),
                     radius = radius,
                     center = Offset(cx, cy),
-                    style = Stroke(width = 1.4f)
+                    style = Stroke(width = 1.1f)
                 )
             }
 
-            // Gelombang air transparan bagian bawah
+            // Dark liquid waves at bottom
             val wave1 = Path().apply {
-                moveTo(0f, h * 0.84f)
+                moveTo(0f, h * 0.85f)
                 var x = 0f
                 while (x <= w) {
-                    val y = h * 0.84f + sin((x / w) * Math.PI * 2 + wavePhase).toFloat() * 26f
+                    val y = h * 0.85f + sin((x / w) * Math.PI * 2 + wavePhase).toFloat() * 22f
                     lineTo(x, y)
                     x += 16f
                 }
@@ -136,13 +138,18 @@ fun WaterGlassBackground(
                 lineTo(0f, h)
                 close()
             }
-            drawPath(wave1, color = Color(0x33BAE6FD))
+            drawPath(wave1, color = Color(0x18FFFFFF))
+            drawPath(
+                path = wave1,
+                color = Color.White.copy(alpha = 0.12f),
+                style = Stroke(width = 1.2f)
+            )
 
             val wave2 = Path().apply {
-                moveTo(0f, h * 0.90f)
+                moveTo(0f, h * 0.91f)
                 var x = 0f
                 while (x <= w) {
-                    val y = h * 0.90f + sin((x / w) * Math.PI * 2 - wavePhase * 1.1f).toFloat() * 20f
+                    val y = h * 0.91f + sin((x / w) * Math.PI * 2 - wavePhase * 1.15f).toFloat() * 16f
                     lineTo(x, y)
                     x += 16f
                 }
@@ -150,7 +157,7 @@ fun WaterGlassBackground(
                 lineTo(0f, h)
                 close()
             }
-            drawPath(wave2, color = Color(0x5508326B))
+            drawPath(wave2, color = Color(0xAA000000))
         }
         content()
     }
@@ -158,10 +165,9 @@ fun WaterGlassBackground(
 `,
   },
   {
-    path: 'app/src/main/java/id/privatvn/app/ui/components/PadlockLogo.kt',
-    language: 'kotlin',
-    group: 'Tema & Komponen',
-    description: 'Logo gembok transparan 3D di dalam perisai dengan cincin orbit (Compose Canvas)',
+    path: "app/src/main/java/id/privatvn/app/ui/components/PadlockLogo.kt",
+    group: "UI Jetpack Compose",
+    description: "Logo gembok perisai 3D monokrom + cincin orbit",
     content: `package id.privatvn.app.ui.components
 
 import androidx.compose.foundation.Canvas
@@ -186,25 +192,25 @@ fun PadlockShieldLogo(size: Dp = 118.dp, modifier: Modifier = Modifier) {
         val w = this.size.width
         val h = this.size.height
 
-        // Cincin orbit ganda
+        // Metallic silver orbital rings
         rotate(degrees = -22f, pivot = Offset(w / 2f, h * 0.54f)) {
             drawOval(
-                color = Color.White.copy(alpha = 0.78f),
+                color = Color.White.copy(alpha = 0.65f),
                 topLeft = Offset(w * 0.04f, h * 0.39f),
                 size = Size(w * 0.92f, h * 0.30f),
-                style = Stroke(width = 3.2f)
+                style = Stroke(width = 2.6f)
             )
         }
         rotate(degrees = 20f, pivot = Offset(w / 2f, h * 0.54f)) {
             drawOval(
-                color = Color(0x99BAE6FD),
+                color = Color(0x88A1A1AA),
                 topLeft = Offset(w * 0.08f, h * 0.41f),
                 size = Size(w * 0.84f, h * 0.27f),
-                style = Stroke(width = 2.4f)
+                style = Stroke(width = 2.0f)
             )
         }
 
-        // Perisai kaca transparan
+        // Smoked black crystal shield
         val shield = Path().apply {
             moveTo(w * 0.50f, h * 0.10f)
             lineTo(w * 0.80f, h * 0.23f)
@@ -215,18 +221,18 @@ fun PadlockShieldLogo(size: Dp = 118.dp, modifier: Modifier = Modifier) {
         drawPath(
             path = shield,
             brush = Brush.linearGradient(
-                colors = listOf(Color(0x99FFFFFF), Color(0x447DD3FC), Color(0x770284C7))
+                colors = listOf(Color(0x663F3F46), Color(0x8818181B), Color(0xBB09090B))
             )
         )
         drawPath(
             path = shield,
-            color = Color.White.copy(alpha = 0.85f),
-            style = Stroke(width = 3.2f)
+            color = Color.White.copy(alpha = 0.72f),
+            style = Stroke(width = 2.8f)
         )
 
-        // Gagang gembok
+        // Padlock shackle
         drawArc(
-            color = Color.White.copy(alpha = 0.95f),
+            color = Color(0xFFE4E4E7),
             startAngle = 180f,
             sweepAngle = 180f,
             useCenter = false,
@@ -235,19 +241,18 @@ fun PadlockShieldLogo(size: Dp = 118.dp, modifier: Modifier = Modifier) {
             style = Stroke(width = w * 0.055f, cap = StrokeCap.Round)
         )
 
-        // Bodi gembok 3D
+        // Smoked glass lock body
         drawRoundRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0xF0FFFFFF), Color(0xBBBAE6FD))
+                colors = listOf(Color(0xFFF4F4F5), Color(0xFF71717A))
             ),
             topLeft = Offset(w * 0.33f, h * 0.45f),
             size = Size(w * 0.34f, h * 0.26f),
             cornerRadius = CornerRadius(w * 0.075f, w * 0.075f)
         )
 
-        // Lubang kunci
         drawCircle(
-            color = Color(0xFF0C4A6E),
+            color = Color(0xFF09090B),
             radius = w * 0.036f,
             center = Offset(w * 0.50f, h * 0.56f)
         )
@@ -256,25 +261,22 @@ fun PadlockShieldLogo(size: Dp = 118.dp, modifier: Modifier = Modifier) {
 `,
   },
   {
-    path: 'app/src/main/java/id/privatvn/app/ui/navigation/VaultNavHost.kt',
-    language: 'kotlin',
-    group: 'Layar Compose',
-    description: 'Alur navigasi tepat: Splash → Beranda tanpa PIN saat belum dibuat; PIN hanya saat sudah aktif',
+    path: "app/src/main/java/id/privatvn/app/ui/navigation/VaultNavHost.kt",
+    group: "UI Jetpack Compose",
+    description: "Navigasi state-machine VaultApp bebas Navigation-Compose",
     content: `package id.privatvn.app.ui.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import id.privatvn.app.data.HiddenAppDao
-import id.privatvn.app.data.HiddenAppEntity
-import id.privatvn.app.data.VaultPreferences
-import id.privatvn.app.data.VaultPrefsState
+import id.privatvn.app.data.HiddenAppRecord
+import id.privatvn.app.data.VaultState
+import id.privatvn.app.data.VaultStore
 import id.privatvn.app.security.AppHiderManager
 import id.privatvn.app.security.PinCrypto
 import id.privatvn.app.ui.screens.AddAppsScreen
@@ -285,224 +287,277 @@ import id.privatvn.app.ui.screens.PinScreen
 import id.privatvn.app.ui.screens.SettingsScreen
 import id.privatvn.app.ui.screens.SplashScreen
 import id.privatvn.app.ui.screens.SuccessScreen
-import id.privatvn.app.ui.theme.WaterGlassBackground
+import id.privatvn.app.ui.theme.ObsidianBackdrop
 import kotlinx.coroutines.launch
 
+private sealed interface VaultRoute {
+    data object Splash : VaultRoute
+    data object Unlock : VaultRoute
+    data object Home : VaultRoute
+    data object Hidden : VaultRoute
+    data object Add : VaultRoute
+    data object Settings : VaultRoute
+    data object PinCreate : VaultRoute
+    data object PinConfirm : VaultRoute
+    data object PinChangeVerify : VaultRoute
+    data object PinDeleteVerify : VaultRoute
+    data class Success(val message: String, val nextRoute: VaultRoute) : VaultRoute
+}
+
 @Composable
-fun VaultNavHost(
-    prefs: VaultPrefsState,
-    hiddenApps: List<HiddenAppEntity>,
+fun VaultApp(
+    state: VaultState,
     isLocked: Boolean,
     hiderManager: AppHiderManager,
-    preferences: VaultPreferences,
-    dao: HiddenAppDao,
+    store: VaultStore,
     onUnlockSuccess: () -> Unit,
+    onLockNow: () -> Unit,
     onRequestBiometric: (() -> Unit, (String) -> Unit) -> Unit
 ) {
-    val navController = rememberNavController()
     val scope = rememberCoroutineScope()
+    val latestState by rememberUpdatedState(state)
+    var route by remember { mutableStateOf<VaultRoute>(VaultRoute.Splash) }
     var pendingPin by remember { mutableStateOf<String?>(null) }
-    var successMessage by remember { mutableStateOf("Aplikasi berhasil dibuka.") }
 
-    WaterGlassBackground {
-        // Jika PIN sudah dibuat & aplikasi dibuka ulang / kembali dari background → wajib PIN dulu
-        if (isLocked && prefs.hasPin) {
+    // Hardware/gesture back button handling
+    BackHandler(enabled = route !is VaultRoute.Splash && route !is VaultRoute.Home && route !is VaultRoute.Unlock && !(isLocked && state.hasPin)) {
+        route = when (val activeRoute = route) {
+            is VaultRoute.PinCreate,
+            is VaultRoute.PinConfirm,
+            is VaultRoute.PinChangeVerify,
+            is VaultRoute.PinDeleteVerify -> {
+                pendingPin = null
+                VaultRoute.Settings
+            }
+            is VaultRoute.Success -> activeRoute.nextRoute
+            else -> VaultRoute.Home
+        }
+    }
+
+    ObsidianBackdrop(variant = state.themeVariant) {
+        // Lock overlay whenever returning from background with active PIN
+        if (isLocked && state.hasPin) {
             PinScreen(
                 mode = PinMode.UNLOCK,
-                appName = prefs.appName,
-                fingerprintEnabled = prefs.fingerprintEnabled,
+                appName = state.appName,
+                fingerprintEnabled = state.fingerprintEnabled,
                 onBack = null,
                 onSubmit = { candidate ->
-                    val ok = PinCrypto.verifyPin(candidate, prefs.pinHash!!, prefs.pinSalt!!)
+                    val hash = latestState.pinHash
+                    val salt = latestState.pinSalt
+                    val ok = hash != null && salt != null && PinCrypto.verifyPin(candidate, hash, salt)
                     if (ok) onUnlockSuccess()
                     ok
                 },
                 onFingerprintClick = {
-                    onRequestBiometric(onUnlockSuccess) {}
+                    onRequestBiometric(onUnlockSuccess, {})
                 }
             )
-            return@WaterGlassBackground
+            return@ObsidianBackdrop
         }
 
-        NavHost(navController = navController, startDestination = "splash") {
-            composable("splash") {
+        when (val current = route) {
+            is VaultRoute.Splash -> {
                 SplashScreen(
-                    appName = prefs.appName,
+                    appName = state.appName,
                     onFinished = {
-                        // ALUR PENTING: Pertama kali dibuka (belum ada PIN) langsung ke Beranda!
-                        val target = if (prefs.hasPin && prefs.autoLock) "unlock" else "home"
-                        navController.navigate(target) {
-                            popUpTo("splash") { inclusive = true }
+                        // ALUR WAJIB: Pertama dibuka (belum ada PIN) langsung masuk Beranda!
+                        route = if (latestState.hasPin && latestState.autoLock) {
+                            VaultRoute.Unlock
+                        } else {
+                            VaultRoute.Home
                         }
                     }
                 )
             }
 
-            composable("unlock") {
+            is VaultRoute.Unlock -> {
                 PinScreen(
                     mode = PinMode.UNLOCK,
-                    appName = prefs.appName,
-                    fingerprintEnabled = prefs.fingerprintEnabled,
+                    appName = state.appName,
+                    fingerprintEnabled = state.fingerprintEnabled,
                     onBack = null,
                     onSubmit = { candidate ->
-                        val ok = PinCrypto.verifyPin(candidate, prefs.pinHash!!, prefs.pinSalt!!)
-                        if (ok) {
-                            navController.navigate("home") {
-                                popUpTo("unlock") { inclusive = true }
-                            }
-                        }
+                        val hash = latestState.pinHash
+                        val salt = latestState.pinSalt
+                        val ok = hash != null && salt != null && PinCrypto.verifyPin(candidate, hash, salt)
+                        if (ok) route = VaultRoute.Home
                         ok
                     },
                     onFingerprintClick = {
-                        onRequestBiometric(
-                            {
-                                navController.navigate("home") {
-                                    popUpTo("unlock") { inclusive = true }
-                                }
-                            },
-                            {}
-                        )
+                        onRequestBiometric({ route = VaultRoute.Home }, {})
                     }
                 )
             }
 
-            composable("home") {
+            is VaultRoute.Home -> {
                 HomeScreen(
-                    appName = prefs.appName,
-                    hiddenCount = hiddenApps.size,
-                    hasPin = prefs.hasPin,
-                    transparency = prefs.transparency,
-                    onHiddenApps = { navController.navigate("hidden") },
-                    onAddApps = { navController.navigate("add") },
-                    onSettings = { navController.navigate("settings") }
+                    appName = state.appName,
+                    hiddenCount = state.hiddenApps.size,
+                    hasPin = state.hasPin,
+                    transparency = state.transparency,
+                    deviceOwnerMode = state.deviceOwnerMode,
+                    onHiddenApps = { route = VaultRoute.Hidden },
+                    onAddApps = { route = VaultRoute.Add },
+                    onSettings = { route = VaultRoute.Settings },
+                    onLockNow = if (state.hasPin) onLockNow else null
                 )
             }
 
-            composable("hidden") {
+            is VaultRoute.Hidden -> {
                 HiddenAppsScreen(
-                    hiddenApps = hiddenApps,
-                    transparency = prefs.transparency,
-                    onBack = { navController.popBackStack() },
+                    hiddenApps = state.hiddenApps,
+                    transparency = state.transparency,
+                    onBack = { route = VaultRoute.Home },
+                    onAddClick = { route = VaultRoute.Add },
                     onLaunch = { app ->
-                        hiderManager.launchFromVault(app.packageName)
-                        successMessage = "Aplikasi \${app.appName} berhasil dibuka."
-                        navController.navigate("success")
+                        val launched = hiderManager.launchFromVault(app.packageName)
+                        val msg = if (launched) {
+                            "Aplikasi \${app.appName} berhasil dibuka."
+                        } else {
+                            "Aplikasi \${app.appName} tidak dapat dibuka."
+                        }
+                        route = VaultRoute.Success(msg, VaultRoute.Hidden)
                     },
                     onUnhide = { app ->
                         hiderManager.unhideApplication(app.packageName)
-                        scope.launch { dao.deleteByPackage(app.packageName) }
+                        scope.launch { store.removeHiddenApp(app.packageName) }
                     },
                     onOpenAll = {
-                        hiddenApps.forEach { hiderManager.unhideApplication(it.packageName) }
-                        scope.launch { dao.deleteAll() }
-                        successMessage = "Semua aplikasi berhasil dibuka."
-                        navController.navigate("success")
+                        state.hiddenApps.forEach { hiderManager.unhideApplication(it.packageName) }
+                        scope.launch { store.clearHiddenApps() }
+                        route = VaultRoute.Success("Semua aplikasi berhasil dibuka.", VaultRoute.Home)
                     }
                 )
             }
 
-            composable("add") {
+            is VaultRoute.Add -> {
                 AddAppsScreen(
-                    alreadyHidden = hiddenApps.map { it.packageName }.toSet(),
-                    transparency = prefs.transparency,
-                    onBack = { navController.popBackStack() },
+                    alreadyHidden = state.hiddenApps.map { it.packageName }.toSet(),
+                    transparency = state.transparency,
+                    onBack = { route = VaultRoute.Home },
                     onAddSelected = { selected ->
                         scope.launch {
                             selected.forEach {
-                                hiderManager.hideApplication(it.packageName, prefs.deviceOwnerMode)
+                                hiderManager.hideApplication(it.packageName, state.deviceOwnerMode)
                             }
-                            dao.insertAll(selected.map {
-                                HiddenAppEntity(it.packageName, it.appName)
-                            })
-                            successMessage = "\${selected.size} aplikasi ditambahkan ke Vault."
-                            navController.navigate("success") {
-                                popUpTo("home")
-                            }
+                            store.addHiddenApps(
+                                selected.map {
+                                    HiddenAppRecord(
+                                        packageName = it.packageName,
+                                        appName = it.appName
+                                    )
+                                }
+                            )
+                            route = VaultRoute.Success(
+                                "\${selected.size} aplikasi berhasil ditambahkan.",
+                                VaultRoute.Hidden
+                            )
                         }
                     }
                 )
             }
 
-            composable("settings") {
+            is VaultRoute.Settings -> {
                 SettingsScreen(
-                    prefs = prefs,
-                    onBack = { navController.popBackStack() },
-                    onCreatePin = { navController.navigate("pin_create") },
-                    onChangePin = { navController.navigate("pin_change_verify") },
-                    onDeletePin = { navController.navigate("pin_delete_verify") },
-                    onAutoLockChange = { scope.launch { preferences.setAutoLock(it) } },
-                    onTimeoutChange = { scope.launch { preferences.setTimeout(it) } },
-                    onTransparencyChange = { scope.launch { preferences.setTransparency(it) } },
+                    state = state,
+                    onBack = { route = VaultRoute.Home },
+                    onCreatePin = {
+                        pendingPin = null
+                        route = VaultRoute.PinCreate
+                    },
+                    onChangePin = {
+                        pendingPin = null
+                        route = VaultRoute.PinChangeVerify
+                    },
+                    onDeletePin = {
+                        pendingPin = null
+                        route = VaultRoute.PinDeleteVerify
+                    },
+                    onFingerprintChange = { scope.launch { store.setFingerprintEnabled(it) } },
+                    onAutoLockChange = { scope.launch { store.setAutoLock(it) } },
+                    onTimeoutChange = { scope.launch { store.setTimeout(it) } },
+                    onThemeChange = { scope.launch { store.setThemeVariant(it) } },
+                    onTransparencyChange = { scope.launch { store.setTransparency(it) } },
                     onHideIconChange = {
                         hiderManager.setLauncherIconHidden(it)
-                        scope.launch { preferences.setHideIcon(it) }
-                    }
+                        scope.launch { store.setHideIcon(it) }
+                    },
+                    onAppNameChange = { scope.launch { store.setAppName(it) } },
+                    onDeviceOwnerChange = { scope.launch { store.setDeviceOwnerMode(it) } }
                 )
             }
 
-            composable("pin_create") {
+            is VaultRoute.PinCreate -> {
                 PinScreen(
                     mode = PinMode.CREATE,
-                    appName = prefs.appName,
+                    appName = state.appName,
                     fingerprintEnabled = false,
-                    onBack = { navController.popBackStack() },
+                    onBack = { route = VaultRoute.Settings },
                     onSubmit = { pin ->
                         pendingPin = pin
-                        navController.navigate("pin_confirm")
+                        route = VaultRoute.PinConfirm
                         true
                     },
                     onFingerprintClick = {}
                 )
             }
 
-            composable("pin_confirm") {
+            is VaultRoute.PinConfirm -> {
                 PinScreen(
                     mode = PinMode.CONFIRM,
-                    appName = prefs.appName,
+                    appName = state.appName,
                     fingerprintEnabled = false,
-                    onBack = { navController.popBackStack() },
+                    onBack = {
+                        pendingPin = null
+                        route = VaultRoute.Settings
+                    },
                     onSubmit = { confirmPin ->
                         if (confirmPin == pendingPin) {
                             val salt = PinCrypto.generateSaltHex()
                             val hash = PinCrypto.hashPin(confirmPin, salt)
-                            scope.launch { preferences.savePinHash(hash, salt) }
+                            scope.launch { store.savePinHash(hash, salt) }
                             pendingPin = null
-                            successMessage = "PIN berhasil diaktifkan."
-                            navController.navigate("success") { popUpTo("settings") }
+                            route = VaultRoute.Success("PIN 5 digit berhasil diaktifkan.", VaultRoute.Settings)
                             true
-                        } else false
+                        } else {
+                            false
+                        }
                     },
                     onFingerprintClick = {}
                 )
             }
 
-            composable("pin_change_verify") {
+            is VaultRoute.PinChangeVerify -> {
                 PinScreen(
                     mode = PinMode.VERIFY_OLD,
-                    appName = prefs.appName,
+                    appName = state.appName,
                     fingerprintEnabled = false,
-                    onBack = { navController.popBackStack() },
+                    onBack = { route = VaultRoute.Settings },
                     onSubmit = { candidate ->
-                        val ok = PinCrypto.verifyPin(candidate, prefs.pinHash!!, prefs.pinSalt!!)
-                        if (ok) navController.navigate("pin_create")
+                        val hash = latestState.pinHash
+                        val salt = latestState.pinSalt
+                        val ok = hash != null && salt != null && PinCrypto.verifyPin(candidate, hash, salt)
+                        if (ok) route = VaultRoute.PinCreate
                         ok
                     },
                     onFingerprintClick = {}
                 )
             }
 
-            composable("pin_delete_verify") {
+            is VaultRoute.PinDeleteVerify -> {
                 PinScreen(
                     mode = PinMode.DELETE,
-                    appName = prefs.appName,
+                    appName = state.appName,
                     fingerprintEnabled = false,
-                    onBack = { navController.popBackStack() },
+                    onBack = { route = VaultRoute.Settings },
                     onSubmit = { candidate ->
-                        val ok = PinCrypto.verifyPin(candidate, prefs.pinHash!!, prefs.pinSalt!!)
+                        val hash = latestState.pinHash
+                        val salt = latestState.pinSalt
+                        val ok = hash != null && salt != null && PinCrypto.verifyPin(candidate, hash, salt)
                         if (ok) {
-                            scope.launch { preferences.clearPin() }
-                            successMessage = "PIN berhasil dihapus."
-                            navController.navigate("success") { popUpTo("settings") }
+                            scope.launch { store.clearPin() }
+                            route = VaultRoute.Success("PIN berhasil dihapus.", VaultRoute.Home)
                         }
                         ok
                     },
@@ -510,14 +565,10 @@ fun VaultNavHost(
                 )
             }
 
-            composable("success") {
+            is VaultRoute.Success -> {
                 SuccessScreen(
-                    message = successMessage,
-                    onOk = {
-                        navController.navigate("home") {
-                            popUpTo("home") { inclusive = true }
-                        }
-                    }
+                    message = current.message,
+                    onOk = { route = current.nextRoute }
                 )
             }
         }
@@ -526,10 +577,9 @@ fun VaultNavHost(
 `,
   },
   {
-    path: 'app/src/main/java/id/privatvn/app/ui/screens/PinScreen.kt',
-    language: 'kotlin',
-    group: 'Layar Compose',
-    description: 'Layar PIN 5 titik dengan keypad bulat kaca transparan 1-9, 0 & Fingerprint',
+    path: "app/src/main/java/id/privatvn/app/ui/screens/PinScreen.kt",
+    group: "UI Jetpack Compose",
+    description: "Layar PIN 5 titik, keypad bulat gelap & sidik jari",
     content: `package id.privatvn.app.ui.screens
 
 import androidx.compose.foundation.background
@@ -541,14 +591,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -563,6 +618,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.privatvn.app.ui.components.PadlockShieldLogo
+import id.privatvn.app.ui.theme.ObsidianColors
 
 enum class PinMode(val title: String) {
     UNLOCK("Masukkan PIN"),
@@ -587,19 +643,47 @@ fun PinScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 48.dp),
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            PadlockShieldLogo(size = 82.dp)
-            Spacer(Modifier.height(14.dp))
-            Text(mode.title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Text(appName, color = Color(0xCCFFFFFF), fontSize = 13.sp)
-            Spacer(Modifier.height(24.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            if (onBack != null) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                }
+            } else {
+                Spacer(Modifier.size(44.dp))
+            }
+            Text(
+                appName,
+                color = ObsidianColors.MutedText,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 2.sp
+            )
+            Spacer(Modifier.size(44.dp))
+        }
 
-            // 5 titik indikator PIN
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            PadlockShieldLogo(size = 86.dp)
+            Spacer(Modifier.height(16.dp))
+            Text(mode.title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(22.dp))
+
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 repeat(5) { idx ->
                     val filled = idx < digits.length
@@ -607,8 +691,12 @@ fun PinScreen(
                         modifier = Modifier
                             .size(16.dp)
                             .clip(CircleShape)
-                            .background(if (filled) Color.White else Color.White.copy(alpha = 0.14f))
-                            .border(2.dp, Color.White.copy(alpha = if (filled) 1f else 0.65f), CircleShape)
+                            .background(if (filled) Color.White else Color.White.copy(alpha = 0.08f))
+                            .border(
+                                2.dp,
+                                if (filled) Color.White else Color.White.copy(alpha = 0.42f),
+                                CircleShape
+                            )
                     )
                 }
             }
@@ -616,7 +704,7 @@ fun PinScreen(
             Spacer(Modifier.height(12.dp))
             Text(
                 text = errorText ?: "",
-                color = Color(0xFFFDE68A),
+                color = ObsidianColors.DangerText,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -628,19 +716,20 @@ fun PinScreen(
             listOf("7", "8", "9")
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(bottom = 16.dp)
+        ) {
             rows.forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     row.forEach { key ->
-                        GlassKeypadButton(label = key) {
+                        DarkKeypadButton(label = key) {
                             if (digits.length < 5) {
                                 errorText = null
                                 digits += key
-                                if (digits.length == 5) {
-                                    if (!onSubmit(digits)) {
-                                        errorText = "PIN salah. Silakan coba lagi."
-                                        digits = ""
-                                    }
+                                if (digits.length == 5 && !onSubmit(digits)) {
+                                    errorText = "PIN tidak cocok. Coba lagi."
+                                    digits = ""
                                 }
                             }
                         }
@@ -650,7 +739,7 @@ fun PinScreen(
 
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 if (mode == PinMode.UNLOCK && fingerprintEnabled) {
-                    GlassIconKeypadButton(onClick = onFingerprintClick) {
+                    DarkIconKeypadButton(onClick = onFingerprintClick) {
                         Icon(
                             imageVector = Icons.Default.Fingerprint,
                             contentDescription = "Sidik Jari",
@@ -662,18 +751,18 @@ fun PinScreen(
                     Spacer(Modifier.size(74.dp))
                 }
 
-                GlassKeypadButton(label = "0") {
+                DarkKeypadButton(label = "0") {
                     if (digits.length < 5) {
                         errorText = null
                         digits += "0"
                         if (digits.length == 5 && !onSubmit(digits)) {
-                            errorText = "PIN salah. Silakan coba lagi."
+                            errorText = "PIN tidak cocok. Coba lagi."
                             digits = ""
                         }
                     }
                 }
 
-                GlassIconKeypadButton(onClick = { if (digits.isNotEmpty()) digits = digits.dropLast(1) }) {
+                DarkIconKeypadButton(onClick = { if (digits.isNotEmpty()) digits = digits.dropLast(1) }) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Backspace,
                         contentDescription = "Hapus",
@@ -687,14 +776,14 @@ fun PinScreen(
 }
 
 @Composable
-private fun GlassKeypadButton(label: String, onClick: () -> Unit) {
+private fun DarkKeypadButton(label: String, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(74.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.20f))
-            .border(1.dp, Color.White.copy(alpha = 0.52f), CircleShape)
+            .background(Color.White.copy(alpha = 0.08f))
+            .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
             .clickable(onClick = onClick)
     ) {
         Text(label, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
@@ -702,14 +791,14 @@ private fun GlassKeypadButton(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun GlassIconKeypadButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun DarkIconKeypadButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(74.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.16f))
-            .border(1.dp, Color.White.copy(alpha = 0.44f), CircleShape)
+            .background(Color.White.copy(alpha = 0.06f))
+            .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape)
             .clickable(onClick = onClick)
     ) {
         content()
@@ -718,13 +807,16 @@ private fun GlassIconKeypadButton(onClick: () -> Unit, content: @Composable () -
 `,
   },
   {
-    path: 'app/src/main/java/id/privatvn/app/ui/screens/CoreScreens.kt',
-    language: 'kotlin',
-    group: 'Layar Compose',
-    description: 'SplashScreen, HomeScreen, HiddenAppsScreen, AddAppsScreen, SettingsScreen, dan SuccessScreen',
+    path: "app/src/main/java/id/privatvn/app/ui/screens/CoreScreens.kt",
+    group: "UI Jetpack Compose",
+    description: "Splash, Beranda, Hidden Apps, Tambah Aplikasi, Pengaturan & Berhasil",
     content: `package id.privatvn.app.ui.screens
 
+import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.drawable.Drawable
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -737,57 +829,158 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.privatvn.app.data.HiddenAppEntity
+import id.privatvn.app.data.DarkThemeVariant
+import id.privatvn.app.data.HiddenAppRecord
 import id.privatvn.app.data.InstalledAppInfo
 import id.privatvn.app.data.InstalledAppsRepository
 import id.privatvn.app.data.LockTimeout
-import id.privatvn.app.data.VaultPrefsState
+import id.privatvn.app.data.VaultState
 import id.privatvn.app.ui.components.PadlockShieldLogo
-import id.privatvn.app.ui.theme.AquaColors
-import id.privatvn.app.ui.theme.glassCard
+import id.privatvn.app.ui.theme.ObsidianColors
+import id.privatvn.app.ui.theme.darkGlassCard
 import kotlinx.coroutines.delay
+
+private fun drawableToBitmap(drawable: Drawable, sizePx: Int = 96): Bitmap {
+    val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+    val canvas = AndroidCanvas(bitmap)
+    drawable.setBounds(0, 0, canvas.width, canvas.height)
+    drawable.draw(canvas)
+    return bitmap
+}
+
+@Composable
+private fun AppDrawableIcon(drawable: Drawable?, fallbackText: String, size: Dp = 48.dp) {
+    val bitmap = remember(drawable) {
+        drawable?.let { runCatching { drawableToBitmap(it, 96).asImageBitmap() }.getOrNull() }
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap,
+            contentDescription = fallbackText,
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(14.dp))
+        )
+    } else {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Color.White.copy(alpha = 0.12f))
+                .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(14.dp))
+        ) {
+            Text(
+                text = fallbackText.take(2).uppercase(),
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun DarkSearchBar(
+    query: String,
+    placeholder: String,
+    transparency: Float,
+    onQueryChange: (String) -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .darkGlassCard(transparency, 16.dp)
+            .padding(horizontal = 14.dp)
+    ) {
+        Icon(Icons.Default.Search, contentDescription = null, tint = ObsidianColors.MutedText, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(10.dp))
+        Box(modifier = Modifier.weight(1f)) {
+            if (query.isEmpty()) {
+                Text(placeholder, color = ObsidianColors.MutedText, fontSize = 14.sp)
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                cursorBrush = SolidColor(Color.White),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
 
 @Composable
 fun SplashScreen(appName: String, onFinished: () -> Unit) {
+    val latestOnFinished by rememberUpdatedState(onFinished)
     LaunchedEffect(Unit) {
-        delay(1800)
-        onFinished()
+        delay(1700)
+        latestOnFinished()
     }
     Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -795,16 +988,30 @@ fun SplashScreen(appName: String, onFinished: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             PadlockShieldLogo(size = 148.dp)
             Spacer(Modifier.height(22.dp))
-            Text(appName, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 4.sp)
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(bottom = 36.dp)) {
-            LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth(0.7f).height(8.dp).clip(CircleShape),
+            Text(
+                appName,
                 color = Color.White,
-                trackColor = Color.White.copy(alpha = 0.25f)
+                fontSize = 30.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 4.sp
+            )
+            Spacer(Modifier.height(6.dp))
+            Text("App Hider & Vault", color = ObsidianColors.MutedText, fontSize = 14.sp)
+        }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(bottom = 36.dp)
+        ) {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth(0.72f)
+                    .height(6.dp)
+                    .clip(CircleShape),
+                color = Color.White,
+                trackColor = Color.White.copy(alpha = 0.16f)
             )
             Spacer(Modifier.height(10.dp))
-            Text("Memuat aplikasi...", color = Color(0xE6FFFFFF), fontSize = 13.sp)
+            Text("Memuat aplikasi...", color = ObsidianColors.MutedText, fontSize = 13.sp)
         }
     }
 }
@@ -815,49 +1022,125 @@ fun HomeScreen(
     hiddenCount: Int,
     hasPin: Boolean,
     transparency: Float,
+    deviceOwnerMode: Boolean,
     onHiddenApps: () -> Unit,
     onAddApps: () -> Unit,
-    onSettings: () -> Unit
+    onSettings: () -> Unit,
+    onLockNow: (() -> Unit)?
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 38.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            IconButton(onClick = onSettings, modifier = Modifier.glassCard(transparency, 99.dp)) {
-                Icon(Icons.Default.Settings, contentDescription = "Pengaturan", tint = Color.White)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = if (deviceOwnerMode) "Mode Device Owner" else "Mode Normal",
+                color = ObsidianColors.MutedText,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onLockNow != null) {
+                    IconButton(
+                        onClick = onLockNow,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .darkGlassCard(transparency, 99.dp)
+                    ) {
+                        Icon(Icons.Default.Lock, contentDescription = "Kunci", tint = Color.White)
+                    }
+                }
+                IconButton(
+                    onClick = onSettings,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .darkGlassCard(transparency, 99.dp)
+                ) {
+                    Icon(Icons.Default.Settings, contentDescription = "Pengaturan", tint = Color.White)
+                }
             }
         }
-        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            PadlockShieldLogo(size = 112.dp)
-            Spacer(Modifier.height(12.dp))
-            Text(appName, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
-            Text("App Hider & Vault • Sembunyikan Aplikasi dengan Aman", color = Color(0xDDF0F9FF), fontSize = 12.sp)
+        Spacer(Modifier.height(10.dp))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            PadlockShieldLogo(size = 114.dp)
+            Spacer(Modifier.height(14.dp))
+            Text(
+                appName,
+                color = Color.White,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 3.sp
+            )
+            Spacer(Modifier.height(4.dp))
+            Text("App Hider & Vault", color = Color(0xFFD4D4D8), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text("Sembunyikan Aplikasi dengan Aman", color = ObsidianColors.MutedText, fontSize = 12.sp)
         }
-        Spacer(Modifier.height(24.dp))
-        Box(
+        Spacer(Modifier.height(26.dp))
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .glassCard(transparency, 26.dp)
+                .darkGlassCard(transparency, 26.dp)
                 .clickable(onClick = onHiddenApps)
-                .padding(20.dp)
+                .padding(horizontal = 22.dp, vertical = 20.dp)
         ) {
             Column {
-                Text("Aplikasi Disembunyikan", color = Color(0xDDFFFFFF), fontSize = 14.sp)
-                Text("$hiddenCount", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Aplikasi Disembunyikan", color = ObsidianColors.MutedText, fontSize = 13.sp)
+                Spacer(Modifier.height(2.dp))
+                Text("$hiddenCount", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(16.dp))
+            ) {
+                Icon(Icons.Default.VisibilityOff, contentDescription = null, tint = Color.White)
             }
         }
+
         Spacer(Modifier.height(14.dp))
-        GlassActionButton("Hidden Apps", transparency, onHiddenApps)
+        DarkActionButton("Hidden Apps", transparency, primary = true, onClick = onHiddenApps)
         Spacer(Modifier.height(12.dp))
-        GlassActionButton("Tambah Aplikasi", transparency, onAddApps)
+        DarkActionButton("Tambah Aplikasi", transparency, primary = false, onClick = onAddApps)
         Spacer(Modifier.height(16.dp))
-        Box(
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
-                .background(if (hasPin) AquaColors.EmeraldGlass else AquaColors.AmberGlass)
-                .border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
+                .background(if (hasPin) ObsidianColors.SuccessGlassBg else ObsidianColors.WarningGlassBg)
+                .border(
+                    1.dp,
+                    if (hasPin) ObsidianColors.SuccessGlassBorder else ObsidianColors.WarningGlassBorder,
+                    RoundedCornerShape(22.dp)
+                )
                 .clickable(onClick = onSettings)
                 .padding(16.dp)
         ) {
+            Icon(
+                imageVector = if (hasPin) Icons.Default.Shield else Icons.Default.Warning,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(Modifier.width(12.dp))
             Text(
                 text = if (hasPin) "Status Keamanan: Aktif"
                 else "Status Keamanan: Belum Aktif - Buat PIN di Pengaturan",
@@ -872,28 +1155,49 @@ fun HomeScreen(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HiddenAppsScreen(
-    hiddenApps: List<HiddenAppEntity>,
+    hiddenApps: List<HiddenAppRecord>,
     transparency: Float,
     onBack: () -> Unit,
-    onLaunch: (HiddenAppEntity) -> Unit,
-    onUnhide: (HiddenAppEntity) -> Unit,
+    onAddClick: () -> Unit,
+    onLaunch: (HiddenAppRecord) -> Unit,
+    onUnhide: (HiddenAppRecord) -> Unit,
     onOpenAll: () -> Unit
 ) {
+    val context = LocalContext.current
+    val repo = remember { InstalledAppsRepository(context) }
     var query by remember { mutableStateOf("") }
+    var menuApp by remember { mutableStateOf<HiddenAppRecord?>(null) }
     val filtered = hiddenApps.filter {
-        it.appName.contains(query, ignoreCase = true) || it.packageName.contains(query, ignoreCase = true)
+        it.appName.contains(query, ignoreCase = true) ||
+            it.packageName.contains(query, ignoreCase = true)
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
-        Text("Aplikasi Tersembunyi", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            placeholder = { Text("Cari aplikasi...", color = Color(0xBBFFFFFF)) },
-            modifier = Modifier.fillMaxWidth()
-        )
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            IconButton(onClick = onBack, modifier = Modifier.size(44.dp).darkGlassCard(transparency, 99.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+            }
+            Text("Aplikasi Tersembunyi", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            IconButton(onClick = onAddClick, modifier = Modifier.size(44.dp).darkGlassCard(transparency, 99.dp)) {
+                Icon(Icons.Default.Add, contentDescription = "Tambah", tint = Color.White)
+            }
+        }
         Spacer(Modifier.height(14.dp))
+        DarkSearchBar(query, "Cari aplikasi...", transparency) { query = it }
+        Spacer(Modifier.height(8.dp))
+        Text("Ketuk untuk membuka · Tekan lama untuk keluarkan", color = ObsidianColors.MutedText, fontSize = 11.5.sp)
+        Spacer(Modifier.height(12.dp))
+
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -901,22 +1205,56 @@ fun HiddenAppsScreen(
             modifier = Modifier.weight(1f)
         ) {
             items(filtered, key = { it.packageName }) { app ->
+                val icon = remember(app.packageName) { repo.loadIcon(app.packageName) }
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .glassCard(transparency, 20.dp)
+                        .darkGlassCard(transparency, 20.dp)
                         .combinedClickable(
                             onClick = { onLaunch(app) },
-                            onLongClick = { onUnhide(app) }
+                            onLongClick = { menuApp = app }
                         )
                         .padding(12.dp)
                 ) {
-                    Text(app.appName.take(12), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    AppDrawableIcon(icon, app.appName, size = 50.dp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        app.appName,
+                        color = Color.White,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
+
         Spacer(Modifier.height(12.dp))
-        GlassActionButton("Buka Semua", transparency, onOpenAll)
+        DarkActionButton("Buka Semua", transparency, primary = false, onClick = onOpenAll)
+    }
+
+    menuApp?.let { target ->
+        AlertDialog(
+            onDismissRequest = { menuApp = null },
+            containerColor = Color(0xFF121318),
+            titleContentColor = Color.White,
+            textContentColor = ObsidianColors.MutedText,
+            title = { Text(target.appName) },
+            text = { Text(target.packageName) },
+            confirmButton = {
+                TextButton(onClick = {
+                    menuApp = null
+                    onUnhide(target)
+                }) { Text("Keluarkan", color = Color(0xFFFCD34D)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    menuApp = null
+                    onLaunch(target)
+                }) { Text("Buka", color = Color.White) }
+            }
+        )
     }
 }
 
@@ -930,6 +1268,7 @@ fun AddAppsScreen(
     val context = LocalContext.current
     var apps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var query by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         apps = InstalledAppsRepository(context)
@@ -937,93 +1276,302 @@ fun AddAppsScreen(
             .filterNot { it.packageName in alreadyHidden }
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
-        Text("Tambah Aplikasi", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+    val filtered = apps.filter {
+        it.appName.contains(query, ignoreCase = true) ||
+            it.packageName.contains(query, ignoreCase = true)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            IconButton(onClick = onBack, modifier = Modifier.size(44.dp).darkGlassCard(transparency, 99.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+            }
+            Text("Tambah Aplikasi", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.size(44.dp))
+        }
+        Spacer(Modifier.height(14.dp))
+        DarkSearchBar(query, "Cari nama atau package...", transparency) { query = it }
         Spacer(Modifier.height(12.dp))
-        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(apps, key = { it.packageName }) { app ->
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(filtered, key = { it.packageName }) { app ->
                 val checked = app.packageName in selected
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .glassCard(transparency, 20.dp)
+                        .darkGlassCard(transparency, 20.dp, borderAlpha = if (checked) 0.72f else 0.18f)
                         .clickable {
                             selected = if (checked) selected - app.packageName else selected + app.packageName
                         }
-                        .padding(14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    AppDrawableIcon(app.icon, app.appName, size = 44.dp)
+                    Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(app.appName, color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text(app.packageName, color = Color(0xBBFFFFFF), fontSize = 11.sp)
+                        Text(app.appName, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(app.packageName, color = ObsidianColors.MutedText, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    Spacer(Modifier.width(10.dp))
                     Box(
                         modifier = Modifier
                             .size(26.dp)
                             .clip(CircleShape)
                             .background(if (checked) Color.White else Color.Transparent)
-                            .border(2.dp, Color.White, CircleShape),
+                            .border(2.dp, if (checked) Color.White else Color.White.copy(alpha = 0.45f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (checked) Icon(Icons.Default.Check, null, tint = AquaColors.DeepSapphire, modifier = Modifier.size(16.dp))
+                        if (checked) {
+                            Icon(Icons.Default.Check, null, tint = Color(0xFF09090B), modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
-        GlassActionButton("Tambah (\${selected.size})", transparency) {
-            onAddSelected(apps.filter { it.packageName in selected })
+        DarkActionButton("Tambah (\${selected.size})", transparency, primary = true) {
+            if (selected.isNotEmpty()) {
+                onAddSelected(apps.filter { it.packageName in selected })
+            }
         }
     }
 }
 
 @Composable
 fun SettingsScreen(
-    prefs: VaultPrefsState,
+    state: VaultState,
     onBack: () -> Unit,
     onCreatePin: () -> Unit,
     onChangePin: () -> Unit,
     onDeletePin: () -> Unit,
+    onFingerprintChange: (Boolean) -> Unit,
     onAutoLockChange: (Boolean) -> Unit,
     onTimeoutChange: (LockTimeout) -> Unit,
+    onThemeChange: (DarkThemeVariant) -> Unit,
     onTransparencyChange: (Float) -> Unit,
-    onHideIconChange: (Boolean) -> Unit
+    onHideIconChange: (Boolean) -> Unit,
+    onAppNameChange: (String) -> Unit,
+    onDeviceOwnerChange: (Boolean) -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Pengaturan", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        GlassActionButton(if (prefs.hasPin) "Ubah PIN" else "Buat PIN", prefs.transparency, if (prefs.hasPin) onChangePin else onCreatePin)
-        if (prefs.hasPin) GlassActionButton("Hapus PIN", prefs.transparency, onDeletePin)
+    var showNameDialog by remember { mutableStateOf(false) }
+    var draftName by remember(state.appName) { mutableStateOf(state.appName) }
 
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().glassCard(prefs.transparency, 20.dp).padding(16.dp),
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            IconButton(onClick = onBack, modifier = Modifier.size(44.dp).darkGlassCard(state.transparency, 99.dp)) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+            }
+            Text("Pengaturan", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.size(44.dp))
+        }
+
+        Text("Keamanan", color = ObsidianColors.MutedText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        DarkActionButton(
+            label = if (state.hasPin) "Ubah PIN" else "Buat PIN",
+            transparency = state.transparency,
+            primary = true,
+            onClick = if (state.hasPin) onChangePin else onCreatePin
+        )
+        if (state.hasPin) {
+            DarkActionButton("Hapus PIN", state.transparency, primary = false, onClick = onDeletePin)
+        }
+        SettingSwitchRow("Sidik Jari", state.fingerprintEnabled, state.transparency, onFingerprintChange)
+        SettingSwitchRow("Kunci Otomatis", state.autoLock, state.transparency, onAutoLockChange)
+
+        Column(modifier = Modifier.fillMaxWidth().darkGlassCard(state.transparency, 20.dp).padding(16.dp)) {
+            Text("Timeout Kunci", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                LockTimeout.entries.forEach { opt ->
+                    val active = state.timeout == opt
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (active) Color.White else Color.White.copy(alpha = 0.08f))
+                            .clickable { onTimeoutChange(opt) }
+                    ) {
+                        Text(
+                            opt.label,
+                            color = if (active) Color(0xFF09090B) else Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+
+        Text("Tampilan", color = ObsidianColors.MutedText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Column(modifier = Modifier.fillMaxWidth().darkGlassCard(state.transparency, 20.dp).padding(16.dp)) {
+            Text("Tema Gelap", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                DarkThemeVariant.entries.forEach { variant ->
+                    val active = state.themeVariant == variant
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (active) Color.White else Color.White.copy(alpha = 0.08f))
+                            .clickable { onThemeChange(variant) }
+                    ) {
+                        Text(
+                            variant.label,
+                            color = if (active) Color(0xFF09090B) else Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(modifier = Modifier.fillMaxWidth().darkGlassCard(state.transparency, 20.dp).padding(16.dp)) {
+            Text(
+                "Efek Transparansi: \${(state.transparency * 100).toInt()}%",
+                color = Color.White,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp
+            )
+            Slider(
+                value = state.transparency,
+                onValueChange = onTransparencyChange,
+                valueRange = 0.25f..1f,
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = Color.White,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.22f)
+                )
+            )
+        }
+
+        Text("Aplikasi", color = ObsidianColors.MutedText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        SettingSwitchRow("Sembunyikan Ikon", state.hideIcon, state.transparency, onHideIconChange)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .darkGlassCard(state.transparency, 20.dp)
+                .clickable { showNameDialog = true }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Kunci Otomatis", color = Color.White, fontWeight = FontWeight.SemiBold)
-            Switch(checked = prefs.autoLock, onCheckedChange = onAutoLockChange)
+            Column {
+                Text("Nama Aplikasi", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(state.appName, color = ObsidianColors.MutedText, fontSize = 12.sp)
+            }
+            Text("Ubah", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
+        SettingSwitchRow("Mode Device Owner", state.deviceOwnerMode, state.transparency, onDeviceOwnerChange)
+    }
 
-        Column(modifier = Modifier.fillMaxWidth().glassCard(prefs.transparency, 20.dp).padding(16.dp)) {
-            Text("Efek Transparansi: \${(prefs.transparency * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.SemiBold)
-            Slider(value = prefs.transparency, onValueChange = onTransparencyChange, valueRange = 0.25f..1f)
-        }
+    if (showNameDialog) {
+        AlertDialog(
+            onDismissRequest = { showNameDialog = false },
+            containerColor = Color(0xFF121318),
+            titleContentColor = Color.White,
+            title = { Text("Ubah Nama Aplikasi") },
+            text = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
+                        .padding(12.dp)
+                ) {
+                    BasicTextField(
+                        value = draftName,
+                        onValueChange = { if (it.length <= 18) draftName = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
+                        cursorBrush = SolidColor(Color.White),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onAppNameChange(draftName)
+                    showNameDialog = false
+                }) { Text("Simpan", color = Color.White) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNameDialog = false }) {
+                    Text("Batal", color = ObsidianColors.MutedText)
+                }
+            }
+        )
+    }
+}
 
-        Row(
-            modifier = Modifier.fillMaxWidth().glassCard(prefs.transparency, 20.dp).padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Sembunyikan Ikon", color = Color.White, fontWeight = FontWeight.SemiBold)
-            Switch(checked = prefs.hideIcon, onCheckedChange = onHideIconChange)
-        }
+@Composable
+private fun SettingSwitchRow(
+    title: String,
+    checked: Boolean,
+    transparency: Float,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .darkGlassCard(transparency, 20.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color(0xFF09090B),
+                checkedTrackColor = Color.White,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = Color.White.copy(alpha = 0.16f)
+            )
+        )
     }
 }
 
 @Composable
 fun SuccessScreen(message: String, onOk: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
@@ -1034,62 +1582,51 @@ fun SuccessScreen(message: String, onOk: () -> Unit) {
                 modifier = Modifier
                     .size(136.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.20f))
-                    .border(1.5.dp, Color.White.copy(alpha = 0.72f), CircleShape)
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(1.5.dp, Color.White.copy(alpha = 0.65f), CircleShape)
             ) {
                 Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(72.dp))
             }
             Spacer(Modifier.height(28.dp))
             Text("Berhasil!", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(10.dp))
-            Text(message, color = Color(0xE6FFFFFF), fontSize = 15.sp)
+            Text(message, color = ObsidianColors.MutedText, fontSize = 15.sp)
         }
-        GlassActionButton("OK", 0.85f, onOk)
+        DarkActionButton("OK", 0.85f, primary = true, onClick = onOk)
     }
 }
 
 @Composable
-private fun GlassActionButton(label: String, transparency: Float, onClick: () -> Unit) {
+private fun DarkActionButton(
+    label: String,
+    transparency: Float,
+    primary: Boolean,
+    onClick: () -> Unit
+) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxWidth()
             .height(54.dp)
-            .glassCard(transparency, 22.dp, borderAlpha = 0.56f)
+            .then(
+                if (primary) {
+                    Modifier
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color.White)
+                } else {
+                    Modifier.darkGlassCard(transparency, 22.dp, borderAlpha = 0.28f)
+                }
+            )
             .clickable(onClick = onClick)
     ) {
-        Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(
+            label,
+            color = if (primary) Color(0xFF09090B) else Color.White,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
-`,
-  },
-  {
-    path: 'README_SETUP_ANDROID.md',
-    language: 'markdown',
-    group: 'Konfigurasi & Manifest',
-    description: 'Panduan membuka di Android Studio & mengaktifkan Device Owner via ADB',
-    content: `# PRIVAT VN — Proyek Android Native (Kotlin + Jetpack Compose)
-
-## Fitur Utama
-- **Alur Kunci Aman**: Saat aplikasi pertama dibuka, TIDAK meminta PIN (langsung Splash → Beranda dengan banner peringatan). PIN hanya dibuat manual di **Pengaturan > Keamanan > Buat PIN**.
-- **Penyimpanan Aman**: PIN di-hash memakai **SHA-256 + random salt** (DataStore Preferences) dan dibandingkan secara *constant-time*.
-- **Daftar Aplikasi Asli**: Menggunakan izin \`QUERY_ALL_PACKAGES\` dan \`PackageManager.queryIntentActivities\`.
-- **Biometrik**: Mendukung Sidik Jari melalui AndroidX \`BiometricPrompt\`.
-- **Mode Normal & Device Owner**:
-  - **Mode Normal** (tanpa Root): aplikasi disimpan di Vault Room Database & dibuka dari dalam PRIVAT VN, dengan panduan sembunyikan ikon manual di launcher.
-  - **Mode Device Owner** (opsional): memakai \`DevicePolicyManager.setApplicationHidden()\` nyata.
-
-## Aktivasi Mode Device Owner (Opsional via ADB)
-Pastikan perangkat tidak memiliki akun Google aktif sementara saat menjalankan perintah:
-\`\`\`bash
-adb shell dpm set-device-owner id.privatvn.app/.security.PrivatDeviceAdminReceiver
-\`\`\`
-
-## Cara Build
-1. Ekstrak seluruh file proyek ke satu folder (mis. \`PRIVATVN/\`).
-2. Buka folder di **Android Studio Ladybug / Meerkat** (JDK 17).
-3. Klik **Sync Project with Gradle Files**.
-4. Jalankan ke perangkat Android (minSdk 26 / Android 8.0+).
 `,
   },
 ];

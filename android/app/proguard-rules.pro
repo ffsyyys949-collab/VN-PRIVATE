@@ -1,3 +1,2 @@
-# Keep Room entities & DeviceAdminReceiver
+# Keep DeviceAdminReceiver for Device Owner mode
 -keep class id.privatvn.app.security.PrivatDeviceAdminReceiver { *; }
--keep class id.privatvn.app.data.HiddenAppEntity { *; }

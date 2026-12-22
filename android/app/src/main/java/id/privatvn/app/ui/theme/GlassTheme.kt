@@ -24,23 +24,29 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import id.privatvn.app.data.DarkThemeVariant
 import kotlin.math.sin
 
-object AquaColors {
-    val TopSky = Color(0xFF39B8F3)
-    val MidCerulean = Color(0xFF1479C9)
-    val DeepSapphire = Color(0xFF083D7F)
-    val AmberGlass = Color(0x55F59E0B)
-    val EmeraldGlass = Color(0x4510B981)
+object ObsidianColors {
+    val PureBlack = Color(0xFF040406)
+    val DeepCharcoal = Color(0xFF0D0F13)
+    val GraphiteTop = Color(0xFF1A1C22)
+    val MutedText = Color(0xFFA1A1AA)
+    val GlassWhite = Color(0xFFFFFFFF)
+    val WarningGlassBg = Color(0x38F59E0B)
+    val WarningGlassBorder = Color(0x88FCD34D)
+    val SuccessGlassBg = Color(0x2E10B981)
+    val SuccessGlassBorder = Color(0x886EE7B7)
+    val DangerText = Color(0xFFFCA5A5)
 }
 
-fun Modifier.glassCard(
+fun Modifier.darkGlassCard(
     transparency: Float = 0.80f,
     cornerRadius: Dp = 24.dp,
-    borderAlpha: Float = 0.45f
+    borderAlpha: Float = 0.22f
 ): Modifier = this
     .clip(RoundedCornerShape(cornerRadius))
-    .background(Color.White.copy(alpha = (transparency * 0.22f).coerceIn(0.06f, 0.42f)))
+    .background(Color.White.copy(alpha = (transparency * 0.11f).coerceIn(0.04f, 0.18f)))
     .border(
         width = 1.dp,
         color = Color.White.copy(alpha = borderAlpha),
@@ -48,15 +54,22 @@ fun Modifier.glassCard(
     )
 
 @Composable
-fun WaterGlassBackground(
+fun ObsidianBackdrop(
+    variant: DarkThemeVariant = DarkThemeVariant.OBSIDIAN,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val transition = rememberInfiniteTransition(label = "water")
+    val gradientColors = when (variant) {
+        DarkThemeVariant.OBSIDIAN -> listOf(Color(0xFF141519), Color(0xFF08090C), Color(0xFF020203))
+        DarkThemeVariant.GRAPHITE -> listOf(Color(0xFF20222A), Color(0xFF111318), Color(0xFF07080A))
+        DarkThemeVariant.CHARCOAL -> listOf(Color(0xFF151922), Color(0xFF0B0E14), Color(0xFF040507))
+    }
+
+    val transition = rememberInfiniteTransition(label = "obsidian")
     val wavePhase by transition.animateFloat(
         initialValue = 0f,
         targetValue = (Math.PI * 2).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(9000, easing = LinearEasing),
+            animation = tween(10000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "wave"
@@ -65,7 +78,7 @@ fun WaterGlassBackground(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(14000, easing = LinearEasing),
+            animation = tween(16000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "bubbles"
@@ -74,50 +87,43 @@ fun WaterGlassBackground(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        AquaColors.TopSky,
-                        AquaColors.MidCerulean,
-                        AquaColors.DeepSapphire
-                    )
-                )
-            )
+            .background(Brush.verticalGradient(colors = gradientColors))
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
 
+            // Subtle faint silver ambient bubbles
             val bubbleSpecs = listOf(
-                Triple(0.12f, 0.08f, 15f),
-                Triple(0.28f, 0.48f, 9f),
-                Triple(0.52f, 0.22f, 19f),
-                Triple(0.71f, 0.66f, 11f),
-                Triple(0.86f, 0.34f, 16f),
-                Triple(0.41f, 0.80f, 8f)
+                Triple(0.14f, 0.10f, 12f),
+                Triple(0.32f, 0.48f, 7f),
+                Triple(0.56f, 0.24f, 15f),
+                Triple(0.74f, 0.68f, 9f),
+                Triple(0.88f, 0.34f, 13f)
             )
             bubbleSpecs.forEach { (xRatio, offset, radius) ->
                 val yNorm = (offset - bubbleRise + 1f) % 1f
-                val cx = w * xRatio + sin(wavePhase + xRatio * 8f) * 14f
+                val cx = w * xRatio + sin(wavePhase + xRatio * 7f) * 12f
                 val cy = h * yNorm
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.20f),
+                    color = Color.White.copy(alpha = 0.06f),
                     radius = radius,
                     center = Offset(cx, cy)
                 )
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.48f),
+                    color = Color.White.copy(alpha = 0.14f),
                     radius = radius,
                     center = Offset(cx, cy),
-                    style = Stroke(width = 1.4f)
+                    style = Stroke(width = 1.1f)
                 )
             }
 
+            // Dark liquid waves at bottom
             val wave1 = Path().apply {
-                moveTo(0f, h * 0.84f)
+                moveTo(0f, h * 0.85f)
                 var x = 0f
                 while (x <= w) {
-                    val y = h * 0.84f + sin((x / w) * Math.PI * 2 + wavePhase).toFloat() * 26f
+                    val y = h * 0.85f + sin((x / w) * Math.PI * 2 + wavePhase).toFloat() * 22f
                     lineTo(x, y)
                     x += 16f
                 }
@@ -125,13 +131,18 @@ fun WaterGlassBackground(
                 lineTo(0f, h)
                 close()
             }
-            drawPath(wave1, color = Color(0x33BAE6FD))
+            drawPath(wave1, color = Color(0x18FFFFFF))
+            drawPath(
+                path = wave1,
+                color = Color.White.copy(alpha = 0.12f),
+                style = Stroke(width = 1.2f)
+            )
 
             val wave2 = Path().apply {
-                moveTo(0f, h * 0.90f)
+                moveTo(0f, h * 0.91f)
                 var x = 0f
                 while (x <= w) {
-                    val y = h * 0.90f + sin((x / w) * Math.PI * 2 - wavePhase * 1.1f).toFloat() * 20f
+                    val y = h * 0.91f + sin((x / w) * Math.PI * 2 - wavePhase * 1.15f).toFloat() * 16f
                     lineTo(x, y)
                     x += 16f
                 }
@@ -139,7 +150,7 @@ fun WaterGlassBackground(
                 lineTo(0f, h)
                 close()
             }
-            drawPath(wave2, color = Color(0x5508326B))
+            drawPath(wave2, color = Color(0xAA000000))
         }
         content()
     }

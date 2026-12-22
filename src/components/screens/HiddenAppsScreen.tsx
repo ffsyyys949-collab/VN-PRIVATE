@@ -101,7 +101,7 @@ export function HiddenAppsScreen({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Cari aplikasi..."
-          className="w-full bg-transparent text-sm font-medium text-white placeholder:text-sky-100/70 focus:outline-none"
+          className="w-full bg-transparent text-sm font-medium text-white placeholder:text-zinc-500 focus:outline-none"
         />
         {query && (
           <button
@@ -116,7 +116,7 @@ export function HiddenAppsScreen({
       </div>
 
       {/* Subtle hint */}
-      <p className="mt-3 text-center text-xs font-medium text-sky-100/80">
+      <p className="mt-3 text-center text-xs font-medium text-zinc-400">
         Ketuk untuk membuka · Tekan lama untuk opsi keluarkan
       </p>
 
@@ -132,7 +132,7 @@ export function HiddenAppsScreen({
                 ? 'Aplikasi tidak ditemukan'
                 : 'Belum ada aplikasi disembunyikan'}
             </p>
-            <p className="mt-1 text-xs text-sky-100/80">
+            <p className="mt-1 text-xs text-zinc-400">
               {query
                 ? 'Coba kata kunci atau nama paket lain.'
                 : 'Tambahkan aplikasi dari daftar perangkat Anda.'}
@@ -162,7 +162,7 @@ export function HiddenAppsScreen({
                   e.preventDefault();
                   setSelectedForMenu(app);
                 }}
-                className="glass-surface group flex min-h-[112px] flex-col items-center justify-center gap-2.5 rounded-[22px] p-3 text-center transition-transform duration-150 hover:bg-white/25 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+                className="glass-surface group flex min-h-[112px] flex-col items-center justify-center gap-2.5 rounded-[22px] p-3 text-center transition-transform duration-150 hover:bg-white/15 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
               >
                 <AndroidAppIcon
                   app={app}
@@ -183,7 +183,7 @@ export function HiddenAppsScreen({
         type="button"
         disabled={hiddenApps.length === 0}
         onClick={onOpenAll}
-        className="glass-button mt-2 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-[22px] px-5 text-[15px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+        className="mt-2 flex min-h-[54px] w-full items-center justify-center gap-2 rounded-[22px] bg-white px-5 text-[15px] font-bold text-[#09090b] shadow-[0_10px_28px_rgba(0,0,0,0.48)] transition-transform hover:bg-zinc-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
       >
         <Unlock className="h-[18px] w-[18px]" strokeWidth={2.2} />
         <span>Buka Semua</span>
@@ -192,27 +192,27 @@ export function HiddenAppsScreen({
       {/* Long-Press Context Bottom Sheet */}
       {selectedForMenu && (
         <div
-          className="absolute inset-0 z-30 flex items-end justify-center bg-[#031c42]/55 p-3 backdrop-blur-sm"
+          className="absolute inset-0 z-30 flex items-end justify-center bg-black/75 p-3 backdrop-blur-sm"
           onClick={() => setSelectedForMenu(null)}
         >
           <div
-            className="glass-surface-strong animate-screen-in w-full rounded-[28px] p-5"
+            className="animate-screen-in w-full rounded-[28px] border border-white/15 bg-[#121318] p-5 shadow-[0_24px_60px_rgba(0,0,0,0.85)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/40" />
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-white/25" />
             <div className="flex items-center gap-3.5 pb-4">
               <AndroidAppIcon app={selectedForMenu} size={48} />
               <div className="min-w-0">
                 <h2 className="truncate text-base font-bold text-white">
                   {selectedForMenu.name}
                 </h2>
-                <p className="truncate font-mono text-[11px] text-sky-100/80">
+                <p className="truncate font-mono text-[11px] text-zinc-400">
                   {selectedForMenu.packageName}
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-col gap-2.5 border-t border-white/20 pt-4">
+            <div className="flex flex-col gap-2.5 border-t border-white/10 pt-4">
               <button
                 type="button"
                 onClick={() => {
@@ -220,7 +220,7 @@ export function HiddenAppsScreen({
                   setSelectedForMenu(null);
                   onOpenApp(target);
                 }}
-                className="glass-button flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl text-sm font-semibold text-white"
+                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-white text-sm font-bold text-[#09090b] transition-colors hover:bg-zinc-200"
               >
                 <ExternalLink className="h-4 w-4" />
                 <span>Buka Aplikasi</span>
@@ -233,7 +233,7 @@ export function HiddenAppsScreen({
                   setSelectedForMenu(null);
                   onUnhideApp(pkg);
                 }}
-                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-amber-200/50 bg-amber-400/25 text-sm font-semibold text-white transition-colors hover:bg-amber-400/35"
+                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-amber-300/35 bg-amber-500/15 text-sm font-semibold text-amber-100 transition-colors hover:bg-amber-500/25"
               >
                 <Eye className="h-4 w-4" />
                 <span>Keluarkan dari persembunyian</span>
@@ -242,7 +242,7 @@ export function HiddenAppsScreen({
               <button
                 type="button"
                 onClick={() => setSelectedForMenu(null)}
-                className="min-h-[44px] w-full rounded-2xl text-sm font-medium text-sky-100/85 hover:bg-white/10"
+                className="min-h-[44px] w-full rounded-2xl text-sm font-medium text-zinc-400 hover:bg-white/5 hover:text-white"
               >
                 Batal
               </button>

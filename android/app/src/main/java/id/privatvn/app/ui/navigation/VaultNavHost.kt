@@ -1,18 +1,16 @@
 package id.privatvn.app.ui.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import id.privatvn.app.data.HiddenAppDao
-import id.privatvn.app.data.HiddenAppEntity
-import id.privatvn.app.data.VaultPreferences
-import id.privatvn.app.data.VaultPrefsState
+import id.privatvn.app.data.HiddenAppRecord
+import id.privatvn.app.data.VaultState
+import id.privatvn.app.data.VaultStore
 import id.privatvn.app.security.AppHiderManager
 import id.privatvn.app.security.PinCrypto
 import id.privatvn.app.ui.screens.AddAppsScreen
@@ -23,35 +21,65 @@ import id.privatvn.app.ui.screens.PinScreen
 import id.privatvn.app.ui.screens.SettingsScreen
 import id.privatvn.app.ui.screens.SplashScreen
 import id.privatvn.app.ui.screens.SuccessScreen
-import id.privatvn.app.ui.theme.WaterGlassBackground
+import id.privatvn.app.ui.theme.ObsidianBackdrop
 import kotlinx.coroutines.launch
 
+private sealed interface VaultRoute {
+    data object Splash : VaultRoute
+    data object Unlock : VaultRoute
+    data object Home : VaultRoute
+    data object Hidden : VaultRoute
+    data object Add : VaultRoute
+    data object Settings : VaultRoute
+    data object PinCreate : VaultRoute
+    data object PinConfirm : VaultRoute
+    data object PinChangeVerify : VaultRoute
+    data object PinDeleteVerify : VaultRoute
+    data class Success(val message: String, val nextRoute: VaultRoute) : VaultRoute
+}
+
 @Composable
-fun VaultNavHost(
-    prefs: VaultPrefsState,
-    hiddenApps: List<HiddenAppEntity>,
+fun VaultApp(
+    state: VaultState,
     isLocked: Boolean,
     hiderManager: AppHiderManager,
-    preferences: VaultPreferences,
-    dao: HiddenAppDao,
+    store: VaultStore,
     onUnlockSuccess: () -> Unit,
+    onLockNow: () -> Unit,
     onRequestBiometric: (() -> Unit, (String) -> Unit) -> Unit
 ) {
-    val navController = rememberNavController()
     val scope = rememberCoroutineScope()
+    val latestState by rememberUpdatedState(state)
+    var route by remember { mutableStateOf<VaultRoute>(VaultRoute.Splash) }
     var pendingPin by remember { mutableStateOf<String?>(null) }
-    var successMessage by remember { mutableStateOf("Aplikasi berhasil dibuka.") }
-    var successTarget by remember { mutableStateOf("home") }
 
-    WaterGlassBackground {
-        if (isLocked && prefs.hasPin) {
+    // Hardware/gesture back button handling
+    BackHandler(enabled = route !is VaultRoute.Splash && route !is VaultRoute.Home && route !is VaultRoute.Unlock && !(isLocked && state.hasPin)) {
+        route = when (val activeRoute = route) {
+            is VaultRoute.PinCreate,
+            is VaultRoute.PinConfirm,
+            is VaultRoute.PinChangeVerify,
+            is VaultRoute.PinDeleteVerify -> {
+                pendingPin = null
+                VaultRoute.Settings
+            }
+            is VaultRoute.Success -> activeRoute.nextRoute
+            else -> VaultRoute.Home
+        }
+    }
+
+    ObsidianBackdrop(variant = state.themeVariant) {
+        // Lock overlay whenever returning from background with active PIN
+        if (isLocked && state.hasPin) {
             PinScreen(
                 mode = PinMode.UNLOCK,
-                appName = prefs.appName,
-                fingerprintEnabled = prefs.fingerprintEnabled,
+                appName = state.appName,
+                fingerprintEnabled = state.fingerprintEnabled,
                 onBack = null,
                 onSubmit = { candidate ->
-                    val ok = PinCrypto.verifyPin(candidate, prefs.pinHash!!, prefs.pinSalt!!)
+                    val hash = latestState.pinHash
+                    val salt = latestState.pinSalt
+                    val ok = hash != null && salt != null && PinCrypto.verifyPin(candidate, hash, salt)
                     if (ok) onUnlockSuccess()
                     ok
                 },
@@ -59,166 +87,172 @@ fun VaultNavHost(
                     onRequestBiometric(onUnlockSuccess, {})
                 }
             )
-            return@WaterGlassBackground
+            return@ObsidianBackdrop
         }
 
-        NavHost(navController = navController, startDestination = "splash") {
-            composable("splash") {
+        when (val current = route) {
+            is VaultRoute.Splash -> {
                 SplashScreen(
-                    appName = prefs.appName,
+                    appName = state.appName,
                     onFinished = {
-                        // Pertama kali dibuka (belum ada PIN) langsung ke Beranda
-                        val target = if (prefs.hasPin && prefs.autoLock) "unlock" else "home"
-                        navController.navigate(target) {
-                            popUpTo("splash") { inclusive = true }
+                        // ALUR WAJIB: Pertama dibuka (belum ada PIN) langsung masuk Beranda!
+                        route = if (latestState.hasPin && latestState.autoLock) {
+                            VaultRoute.Unlock
+                        } else {
+                            VaultRoute.Home
                         }
                     }
                 )
             }
 
-            composable("unlock") {
+            is VaultRoute.Unlock -> {
                 PinScreen(
                     mode = PinMode.UNLOCK,
-                    appName = prefs.appName,
-                    fingerprintEnabled = prefs.fingerprintEnabled,
+                    appName = state.appName,
+                    fingerprintEnabled = state.fingerprintEnabled,
                     onBack = null,
                     onSubmit = { candidate ->
-                        val ok = PinCrypto.verifyPin(candidate, prefs.pinHash!!, prefs.pinSalt!!)
-                        if (ok) {
-                            navController.navigate("home") {
-                                popUpTo("unlock") { inclusive = true }
-                            }
-                        }
+                        val hash = latestState.pinHash
+                        val salt = latestState.pinSalt
+                        val ok = hash != null && salt != null && PinCrypto.verifyPin(candidate, hash, salt)
+                        if (ok) route = VaultRoute.Home
                         ok
                     },
                     onFingerprintClick = {
-                        onRequestBiometric(
-                            {
-                                navController.navigate("home") {
-                                    popUpTo("unlock") { inclusive = true }
-                                }
-                            },
-                            {}
-                        )
+                        onRequestBiometric({ route = VaultRoute.Home }, {})
                     }
                 )
             }
 
-            composable("home") {
+            is VaultRoute.Home -> {
                 HomeScreen(
-                    appName = prefs.appName,
-                    hiddenCount = hiddenApps.size,
-                    hasPin = prefs.hasPin,
-                    transparency = prefs.transparency,
-                    onHiddenApps = { navController.navigate("hidden") },
-                    onAddApps = { navController.navigate("add") },
-                    onSettings = { navController.navigate("settings") }
+                    appName = state.appName,
+                    hiddenCount = state.hiddenApps.size,
+                    hasPin = state.hasPin,
+                    transparency = state.transparency,
+                    deviceOwnerMode = state.deviceOwnerMode,
+                    onHiddenApps = { route = VaultRoute.Hidden },
+                    onAddApps = { route = VaultRoute.Add },
+                    onSettings = { route = VaultRoute.Settings },
+                    onLockNow = if (state.hasPin) onLockNow else null
                 )
             }
 
-            composable("hidden") {
+            is VaultRoute.Hidden -> {
                 HiddenAppsScreen(
-                    hiddenApps = hiddenApps,
-                    transparency = prefs.transparency,
-                    onBack = { navController.popBackStack() },
-                    onAddClick = { navController.navigate("add") },
+                    hiddenApps = state.hiddenApps,
+                    transparency = state.transparency,
+                    onBack = { route = VaultRoute.Home },
+                    onAddClick = { route = VaultRoute.Add },
                     onLaunch = { app ->
                         val launched = hiderManager.launchFromVault(app.packageName)
-                        successMessage = if (launched) {
+                        val msg = if (launched) {
                             "Aplikasi ${app.appName} berhasil dibuka."
                         } else {
                             "Aplikasi ${app.appName} tidak dapat dibuka."
                         }
-                        successTarget = "hidden"
-                        navController.navigate("success")
+                        route = VaultRoute.Success(msg, VaultRoute.Hidden)
                     },
                     onUnhide = { app ->
                         hiderManager.unhideApplication(app.packageName)
-                        scope.launch { dao.deleteByPackage(app.packageName) }
+                        scope.launch { store.removeHiddenApp(app.packageName) }
                     },
                     onOpenAll = {
-                        hiddenApps.forEach { hiderManager.unhideApplication(it.packageName) }
-                        scope.launch { dao.deleteAll() }
-                        successMessage = "Semua aplikasi berhasil dibuka."
-                        successTarget = "home"
-                        navController.navigate("success")
+                        state.hiddenApps.forEach { hiderManager.unhideApplication(it.packageName) }
+                        scope.launch { store.clearHiddenApps() }
+                        route = VaultRoute.Success("Semua aplikasi berhasil dibuka.", VaultRoute.Home)
                     }
                 )
             }
 
-            composable("add") {
+            is VaultRoute.Add -> {
                 AddAppsScreen(
-                    alreadyHidden = hiddenApps.map { it.packageName }.toSet(),
-                    transparency = prefs.transparency,
-                    onBack = { navController.popBackStack() },
+                    alreadyHidden = state.hiddenApps.map { it.packageName }.toSet(),
+                    transparency = state.transparency,
+                    onBack = { route = VaultRoute.Home },
                     onAddSelected = { selected ->
                         scope.launch {
                             selected.forEach {
-                                hiderManager.hideApplication(it.packageName, prefs.deviceOwnerMode)
+                                hiderManager.hideApplication(it.packageName, state.deviceOwnerMode)
                             }
-                            dao.insertAll(selected.map {
-                                HiddenAppEntity(it.packageName, it.appName)
-                            })
-                            successMessage = "${selected.size} aplikasi ditambahkan ke brankas."
-                            successTarget = "hidden"
-                            navController.navigate("success") {
-                                popUpTo("home")
-                            }
+                            store.addHiddenApps(
+                                selected.map {
+                                    HiddenAppRecord(
+                                        packageName = it.packageName,
+                                        appName = it.appName
+                                    )
+                                }
+                            )
+                            route = VaultRoute.Success(
+                                "${selected.size} aplikasi berhasil ditambahkan.",
+                                VaultRoute.Hidden
+                            )
                         }
                     }
                 )
             }
 
-            composable("settings") {
+            is VaultRoute.Settings -> {
                 SettingsScreen(
-                    prefs = prefs,
-                    onBack = { navController.popBackStack() },
-                    onCreatePin = { navController.navigate("pin_create") },
-                    onChangePin = { navController.navigate("pin_change_verify") },
-                    onDeletePin = { navController.navigate("pin_delete_verify") },
-                    onFingerprintChange = { scope.launch { preferences.setFingerprintEnabled(it) } },
-                    onAutoLockChange = { scope.launch { preferences.setAutoLock(it) } },
-                    onTimeoutChange = { scope.launch { preferences.setTimeout(it) } },
-                    onTransparencyChange = { scope.launch { preferences.setTransparency(it) } },
+                    state = state,
+                    onBack = { route = VaultRoute.Home },
+                    onCreatePin = {
+                        pendingPin = null
+                        route = VaultRoute.PinCreate
+                    },
+                    onChangePin = {
+                        pendingPin = null
+                        route = VaultRoute.PinChangeVerify
+                    },
+                    onDeletePin = {
+                        pendingPin = null
+                        route = VaultRoute.PinDeleteVerify
+                    },
+                    onFingerprintChange = { scope.launch { store.setFingerprintEnabled(it) } },
+                    onAutoLockChange = { scope.launch { store.setAutoLock(it) } },
+                    onTimeoutChange = { scope.launch { store.setTimeout(it) } },
+                    onThemeChange = { scope.launch { store.setThemeVariant(it) } },
+                    onTransparencyChange = { scope.launch { store.setTransparency(it) } },
                     onHideIconChange = {
                         hiderManager.setLauncherIconHidden(it)
-                        scope.launch { preferences.setHideIcon(it) }
+                        scope.launch { store.setHideIcon(it) }
                     },
-                    onAppNameChange = { scope.launch { preferences.setAppName(it) } },
-                    onDeviceOwnerChange = { scope.launch { preferences.setDeviceOwnerMode(it) } }
+                    onAppNameChange = { scope.launch { store.setAppName(it) } },
+                    onDeviceOwnerChange = { scope.launch { store.setDeviceOwnerMode(it) } }
                 )
             }
 
-            composable("pin_create") {
+            is VaultRoute.PinCreate -> {
                 PinScreen(
                     mode = PinMode.CREATE,
-                    appName = prefs.appName,
+                    appName = state.appName,
                     fingerprintEnabled = false,
-                    onBack = { navController.popBackStack() },
+                    onBack = { route = VaultRoute.Settings },
                     onSubmit = { pin ->
                         pendingPin = pin
-                        navController.navigate("pin_confirm")
+                        route = VaultRoute.PinConfirm
                         true
                     },
                     onFingerprintClick = {}
                 )
             }
 
-            composable("pin_confirm") {
+            is VaultRoute.PinConfirm -> {
                 PinScreen(
                     mode = PinMode.CONFIRM,
-                    appName = prefs.appName,
+                    appName = state.appName,
                     fingerprintEnabled = false,
-                    onBack = { navController.popBackStack() },
+                    onBack = {
+                        pendingPin = null
+                        route = VaultRoute.Settings
+                    },
                     onSubmit = { confirmPin ->
                         if (confirmPin == pendingPin) {
                             val salt = PinCrypto.generateSaltHex()
                             val hash = PinCrypto.hashPin(confirmPin, salt)
-                            scope.launch { preferences.savePinHash(hash, salt) }
+                            scope.launch { store.savePinHash(hash, salt) }
                             pendingPin = null
-                            successMessage = "PIN berhasil diaktifkan."
-                            successTarget = "settings"
-                            navController.navigate("success") { popUpTo("settings") }
+                            route = VaultRoute.Success("PIN 5 digit berhasil diaktifkan.", VaultRoute.Settings)
                             true
                         } else {
                             false
@@ -228,34 +262,36 @@ fun VaultNavHost(
                 )
             }
 
-            composable("pin_change_verify") {
+            is VaultRoute.PinChangeVerify -> {
                 PinScreen(
                     mode = PinMode.VERIFY_OLD,
-                    appName = prefs.appName,
+                    appName = state.appName,
                     fingerprintEnabled = false,
-                    onBack = { navController.popBackStack() },
+                    onBack = { route = VaultRoute.Settings },
                     onSubmit = { candidate ->
-                        val ok = PinCrypto.verifyPin(candidate, prefs.pinHash!!, prefs.pinSalt!!)
-                        if (ok) navController.navigate("pin_create")
+                        val hash = latestState.pinHash
+                        val salt = latestState.pinSalt
+                        val ok = hash != null && salt != null && PinCrypto.verifyPin(candidate, hash, salt)
+                        if (ok) route = VaultRoute.PinCreate
                         ok
                     },
                     onFingerprintClick = {}
                 )
             }
 
-            composable("pin_delete_verify") {
+            is VaultRoute.PinDeleteVerify -> {
                 PinScreen(
                     mode = PinMode.DELETE,
-                    appName = prefs.appName,
+                    appName = state.appName,
                     fingerprintEnabled = false,
-                    onBack = { navController.popBackStack() },
+                    onBack = { route = VaultRoute.Settings },
                     onSubmit = { candidate ->
-                        val ok = PinCrypto.verifyPin(candidate, prefs.pinHash!!, prefs.pinSalt!!)
+                        val hash = latestState.pinHash
+                        val salt = latestState.pinSalt
+                        val ok = hash != null && salt != null && PinCrypto.verifyPin(candidate, hash, salt)
                         if (ok) {
-                            scope.launch { preferences.clearPin() }
-                            successMessage = "PIN berhasil dihapus."
-                            successTarget = "home"
-                            navController.navigate("success") { popUpTo("settings") }
+                            scope.launch { store.clearPin() }
+                            route = VaultRoute.Success("PIN berhasil dihapus.", VaultRoute.Home)
                         }
                         ok
                     },
@@ -263,14 +299,10 @@ fun VaultNavHost(
                 )
             }
 
-            composable("success") {
+            is VaultRoute.Success -> {
                 SuccessScreen(
-                    message = successMessage,
-                    onOk = {
-                        navController.navigate(successTarget) {
-                            popUpTo("home") { inclusive = false }
-                        }
-                    }
+                    message = current.message,
+                    onOk = { route = current.nextRoute }
                 )
             }
         }

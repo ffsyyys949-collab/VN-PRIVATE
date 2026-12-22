@@ -22,23 +22,25 @@ fun PadlockShieldLogo(size: Dp = 118.dp, modifier: Modifier = Modifier) {
         val w = this.size.width
         val h = this.size.height
 
+        // Metallic silver orbital rings
         rotate(degrees = -22f, pivot = Offset(w / 2f, h * 0.54f)) {
             drawOval(
-                color = Color.White.copy(alpha = 0.78f),
+                color = Color.White.copy(alpha = 0.65f),
                 topLeft = Offset(w * 0.04f, h * 0.39f),
                 size = Size(w * 0.92f, h * 0.30f),
-                style = Stroke(width = 3.2f)
+                style = Stroke(width = 2.6f)
             )
         }
         rotate(degrees = 20f, pivot = Offset(w / 2f, h * 0.54f)) {
             drawOval(
-                color = Color(0x99BAE6FD),
+                color = Color(0x88A1A1AA),
                 topLeft = Offset(w * 0.08f, h * 0.41f),
                 size = Size(w * 0.84f, h * 0.27f),
-                style = Stroke(width = 2.4f)
+                style = Stroke(width = 2.0f)
             )
         }
 
+        // Smoked black crystal shield
         val shield = Path().apply {
             moveTo(w * 0.50f, h * 0.10f)
             lineTo(w * 0.80f, h * 0.23f)
@@ -49,17 +51,18 @@ fun PadlockShieldLogo(size: Dp = 118.dp, modifier: Modifier = Modifier) {
         drawPath(
             path = shield,
             brush = Brush.linearGradient(
-                colors = listOf(Color(0x99FFFFFF), Color(0x447DD3FC), Color(0x770284C7))
+                colors = listOf(Color(0x663F3F46), Color(0x8818181B), Color(0xBB09090B))
             )
         )
         drawPath(
             path = shield,
-            color = Color.White.copy(alpha = 0.85f),
-            style = Stroke(width = 3.2f)
+            color = Color.White.copy(alpha = 0.72f),
+            style = Stroke(width = 2.8f)
         )
 
+        // Padlock shackle
         drawArc(
-            color = Color.White.copy(alpha = 0.95f),
+            color = Color(0xFFE4E4E7),
             startAngle = 180f,
             sweepAngle = 180f,
             useCenter = false,
@@ -68,9 +71,10 @@ fun PadlockShieldLogo(size: Dp = 118.dp, modifier: Modifier = Modifier) {
             style = Stroke(width = w * 0.055f, cap = StrokeCap.Round)
         )
 
+        // Smoked glass lock body
         drawRoundRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0xF0FFFFFF), Color(0xBBBAE6FD))
+                colors = listOf(Color(0xFFF4F4F5), Color(0xFF71717A))
             ),
             topLeft = Offset(w * 0.33f, h * 0.45f),
             size = Size(w * 0.34f, h * 0.26f),
@@ -78,7 +82,7 @@ fun PadlockShieldLogo(size: Dp = 118.dp, modifier: Modifier = Modifier) {
         )
 
         drawCircle(
-            color = Color(0xFF0C4A6E),
+            color = Color(0xFF09090B),
             radius = w * 0.036f,
             center = Offset(w * 0.50f, h * 0.56f)
         )

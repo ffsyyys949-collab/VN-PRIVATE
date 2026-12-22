@@ -16,7 +16,7 @@ export type PinFlowMode =
 
 export type TimeoutOption = 'immediate' | '1m' | '5m';
 
-export type GlassThemeId = 'ocean' | 'glacier' | 'deep';
+export type GlassThemeId = 'obsidian' | 'graphite' | 'charcoal';
 
 export type AppIconVariant = 'shield' | 'drop' | 'crystal';
 
@@ -32,7 +32,6 @@ export interface AppItem {
 }
 
 export interface VaultSecurityState {
-  /** Salted SHA-256 hash stored as hex. Null means PIN has not been created yet. */
   pinHash: string | null;
   pinSalt: string | null;
   autoLock: boolean;
@@ -42,7 +41,6 @@ export interface VaultSecurityState {
 
 export interface VaultAppearanceState {
   theme: GlassThemeId;
-  /** Percentage 20..100 (default 80%) */
   transparency: number;
 }
 
@@ -82,18 +80,18 @@ export const TIMEOUT_MS: Record<TimeoutOption, number> = {
 
 export const THEME_OPTIONS: { id: GlassThemeId; label: string; gradient: string }[] = [
   {
-    id: 'ocean',
-    label: 'Biru Air',
-    gradient: 'linear-gradient(170deg, #39b8f3 0%, #1479c9 46%, #083d7f 100%)',
+    id: 'obsidian',
+    label: 'Hitam',
+    gradient: 'linear-gradient(175deg, #16171c 0%, #090a0d 48%, #020203 100%)',
   },
   {
-    id: 'glacier',
-    label: 'Kristal Es',
-    gradient: 'linear-gradient(170deg, #67e8f9 0%, #0ea5e9 46%, #0c4a6e 100%)',
+    id: 'graphite',
+    label: 'Grafit',
+    gradient: 'linear-gradient(175deg, #272932 0%, #14161b 50%, #08090c 100%)',
   },
   {
-    id: 'deep',
-    label: 'Samudra',
-    gradient: 'linear-gradient(170deg, #2563eb 0%, #1d4ed8 42%, #07214c 100%)',
+    id: 'charcoal',
+    label: 'Arang',
+    gradient: 'linear-gradient(175deg, #181c26 0%, #0c0f16 50%, #040507 100%)',
   },
 ];

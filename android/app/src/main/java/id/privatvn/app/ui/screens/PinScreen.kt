@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.privatvn.app.ui.components.PadlockShieldLogo
+import id.privatvn.app.ui.theme.ObsidianColors
 
 enum class PinMode(val title: String) {
     UNLOCK("Masukkan PIN"),
@@ -77,21 +78,27 @@ fun PinScreen(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.18f))
-                        .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
                 ) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Color.White)
                 }
             } else {
                 Spacer(Modifier.size(44.dp))
             }
-            Text(appName, color = Color(0xDDFFFFFF), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp)
+            Text(
+                appName,
+                color = ObsidianColors.MutedText,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 2.sp
+            )
             Spacer(Modifier.size(44.dp))
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            PadlockShieldLogo(size = 84.dp)
-            Spacer(Modifier.height(14.dp))
+            PadlockShieldLogo(size = 86.dp)
+            Spacer(Modifier.height(16.dp))
             Text(mode.title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(22.dp))
 
@@ -102,8 +109,12 @@ fun PinScreen(
                         modifier = Modifier
                             .size(16.dp)
                             .clip(CircleShape)
-                            .background(if (filled) Color.White else Color.White.copy(alpha = 0.14f))
-                            .border(2.dp, Color.White.copy(alpha = if (filled) 1f else 0.65f), CircleShape)
+                            .background(if (filled) Color.White else Color.White.copy(alpha = 0.08f))
+                            .border(
+                                2.dp,
+                                if (filled) Color.White else Color.White.copy(alpha = 0.42f),
+                                CircleShape
+                            )
                     )
                 }
             }
@@ -111,7 +122,7 @@ fun PinScreen(
             Spacer(Modifier.height(12.dp))
             Text(
                 text = errorText ?: "",
-                color = Color(0xFFFDE68A),
+                color = ObsidianColors.DangerText,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -130,15 +141,13 @@ fun PinScreen(
             rows.forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     row.forEach { key ->
-                        GlassKeypadButton(label = key) {
+                        DarkKeypadButton(label = key) {
                             if (digits.length < 5) {
                                 errorText = null
                                 digits += key
-                                if (digits.length == 5) {
-                                    if (!onSubmit(digits)) {
-                                        errorText = "PIN salah. Silakan coba lagi."
-                                        digits = ""
-                                    }
+                                if (digits.length == 5 && !onSubmit(digits)) {
+                                    errorText = "PIN tidak cocok. Coba lagi."
+                                    digits = ""
                                 }
                             }
                         }
@@ -148,7 +157,7 @@ fun PinScreen(
 
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 if (mode == PinMode.UNLOCK && fingerprintEnabled) {
-                    GlassIconKeypadButton(onClick = onFingerprintClick) {
+                    DarkIconKeypadButton(onClick = onFingerprintClick) {
                         Icon(
                             imageVector = Icons.Default.Fingerprint,
                             contentDescription = "Sidik Jari",
@@ -160,18 +169,18 @@ fun PinScreen(
                     Spacer(Modifier.size(74.dp))
                 }
 
-                GlassKeypadButton(label = "0") {
+                DarkKeypadButton(label = "0") {
                     if (digits.length < 5) {
                         errorText = null
                         digits += "0"
                         if (digits.length == 5 && !onSubmit(digits)) {
-                            errorText = "PIN salah. Silakan coba lagi."
+                            errorText = "PIN tidak cocok. Coba lagi."
                             digits = ""
                         }
                     }
                 }
 
-                GlassIconKeypadButton(onClick = { if (digits.isNotEmpty()) digits = digits.dropLast(1) }) {
+                DarkIconKeypadButton(onClick = { if (digits.isNotEmpty()) digits = digits.dropLast(1) }) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Backspace,
                         contentDescription = "Hapus",
@@ -185,14 +194,14 @@ fun PinScreen(
 }
 
 @Composable
-private fun GlassKeypadButton(label: String, onClick: () -> Unit) {
+private fun DarkKeypadButton(label: String, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(74.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.20f))
-            .border(1.dp, Color.White.copy(alpha = 0.52f), CircleShape)
+            .background(Color.White.copy(alpha = 0.08f))
+            .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
             .clickable(onClick = onClick)
     ) {
         Text(label, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
@@ -200,14 +209,14 @@ private fun GlassKeypadButton(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun GlassIconKeypadButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun DarkIconKeypadButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(74.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.16f))
-            .border(1.dp, Color.White.copy(alpha = 0.44f), CircleShape)
+            .background(Color.White.copy(alpha = 0.06f))
+            .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape)
             .clickable(onClick = onClick)
     ) {
         content()

@@ -3,24 +3,20 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Shield outline -->
     <path
-        android:fillColor="#55FFFFFF"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="2.5"
+        android:fillColor="#22FFFFFF"
+        android:strokeColor="#E4E4E7"
+        android:strokeWidth="2.4"
         android:pathData="M54,22 L76,31 C76,53 67,69 54,82 C41,69 32,53 32,31 Z" />
-    <!-- Padlock shackle -->
     <path
         android:strokeColor="#FFFFFF"
         android:strokeWidth="4.2"
         android:strokeLineCap="round"
         android:pathData="M45,51 V44 C45,39 49,35 54,35 C59,35 63,39 63,44 V51" />
-    <!-- Padlock body -->
     <path
-        android:fillColor="#EEFFFFFF"
+        android:fillColor="#F4F4F5"
         android:pathData="M44,50 H64 C66.8,50 69,52.2 69,55 V65 C69,67.8 66.8,70 64,70 H44 C41.2,70 39,67.8 39,65 V55 C39,52.2 41.2,50 44,50 Z" />
-    <!-- Keyhole -->
     <path
-        android:fillColor="#0C4A6E"
+        android:fillColor="#09090B"
         android:pathData="M54,56 A3,3 0 1,1 53.99,56 Z M52.5,58 H55.5 L56.2,64 H51.8 Z" />
 </vector>

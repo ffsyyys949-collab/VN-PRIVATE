@@ -78,7 +78,7 @@ export function AddAppsScreen({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Cari nama atau package..."
-          className="w-full bg-transparent text-sm font-medium text-white placeholder:text-sky-100/70 focus:outline-none"
+          className="w-full bg-transparent text-sm font-medium text-white placeholder:text-zinc-500 focus:outline-none"
         />
         {query && (
           <button
@@ -96,7 +96,7 @@ export function AddAppsScreen({
       <button
         type="button"
         onClick={onOpenTutorial}
-        className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2.5 text-left text-xs text-sky-50/90 transition-colors hover:bg-white/15"
+        className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 py-2.5 text-left text-xs text-zinc-300 transition-colors hover:bg-white/10"
       >
         <span>
           {hideMode === 'device_owner'
@@ -118,7 +118,7 @@ export function AddAppsScreen({
                   ? 'Tidak ada aplikasi cocok'
                   : 'Semua aplikasi sudah ada di brankas'}
               </p>
-              <p className="mt-1 text-xs text-sky-100/80">
+              <p className="mt-1 text-xs text-zinc-400">
                 {query
                   ? 'Coba cari dengan nama lain.'
                   : 'Keluarkan aplikasi dari Hidden Apps untuk menambahkannya ulang.'}
@@ -134,8 +134,8 @@ export function AddAppsScreen({
                   onClick={() => toggleSelect(app.packageName)}
                   className={`flex min-h-[68px] w-full items-center gap-3.5 rounded-[20px] border px-3.5 py-2.5 text-left transition-all duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 ${
                     checked
-                      ? 'border-white/75 bg-white/25 backdrop-blur-md'
-                      : 'glass-surface hover:bg-white/20'
+                      ? 'border-white/55 bg-white/[0.14] backdrop-blur-md'
+                      : 'glass-surface hover:bg-white/10'
                   }`}
                 >
                   <AndroidAppIcon app={app} size={46} />
@@ -143,15 +143,15 @@ export function AddAppsScreen({
                     <p className="truncate text-[15px] font-semibold text-white">
                       {app.name}
                     </p>
-                    <p className="truncate font-mono text-[11px] text-sky-100/75">
+                    <p className="truncate font-mono text-[11px] text-zinc-400">
                       {app.packageName}
                     </p>
                   </div>
                   <span
                     className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
                       checked
-                        ? 'border-white bg-white text-[#0c4a94]'
-                        : 'border-white/60 bg-white/10 text-transparent'
+                        ? 'border-white bg-white text-[#09090b]'
+                        : 'border-white/40 bg-white/5 text-transparent'
                     }`}
                   >
                     <Check className="h-4 w-4" strokeWidth={3} />
@@ -168,7 +168,7 @@ export function AddAppsScreen({
         type="button"
         disabled={selected.length === 0}
         onClick={() => onConfirmAdd(selected)}
-        className="glass-button mt-2 flex min-h-[54px] w-full items-center justify-center rounded-[22px] px-5 text-[15px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+        className="mt-2 flex min-h-[54px] w-full items-center justify-center rounded-[22px] bg-white px-5 text-[15px] font-bold text-[#09090b] shadow-[0_10px_28px_rgba(0,0,0,0.48)] transition-transform hover:bg-zinc-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
       >
         <span className="tabular-nums">Tambah ({selected.length})</span>
       </button>

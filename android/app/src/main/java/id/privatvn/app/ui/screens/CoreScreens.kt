@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
@@ -48,6 +49,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,14 +72,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import id.privatvn.app.data.HiddenAppEntity
+import id.privatvn.app.data.DarkThemeVariant
+import id.privatvn.app.data.HiddenAppRecord
 import id.privatvn.app.data.InstalledAppInfo
 import id.privatvn.app.data.InstalledAppsRepository
 import id.privatvn.app.data.LockTimeout
-import id.privatvn.app.data.VaultPrefsState
+import id.privatvn.app.data.VaultState
 import id.privatvn.app.ui.components.PadlockShieldLogo
-import id.privatvn.app.ui.theme.AquaColors
-import id.privatvn.app.ui.theme.glassCard
+import id.privatvn.app.ui.theme.ObsidianColors
+import id.privatvn.app.ui.theme.darkGlassCard
 import kotlinx.coroutines.delay
 
 private fun drawableToBitmap(drawable: Drawable, sizePx: Int = 96): Bitmap {
@@ -106,8 +110,8 @@ private fun AppDrawableIcon(drawable: Drawable?, fallbackText: String, size: Dp 
             modifier = Modifier
                 .size(size)
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color.White.copy(alpha = 0.25f))
-                .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                .background(Color.White.copy(alpha = 0.12f))
+                .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(14.dp))
         ) {
             Text(
                 text = fallbackText.take(2).uppercase(),
@@ -120,7 +124,7 @@ private fun AppDrawableIcon(drawable: Drawable?, fallbackText: String, size: Dp 
 }
 
 @Composable
-private fun GlassSearchBar(
+private fun DarkSearchBar(
     query: String,
     placeholder: String,
     transparency: Float,
@@ -131,14 +135,14 @@ private fun GlassSearchBar(
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
-            .glassCard(transparency, 16.dp)
+            .darkGlassCard(transparency, 16.dp)
             .padding(horizontal = 14.dp)
     ) {
-        Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xCCFFFFFF), modifier = Modifier.size(18.dp))
+        Icon(Icons.Default.Search, contentDescription = null, tint = ObsidianColors.MutedText, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
         Box(modifier = Modifier.weight(1f)) {
             if (query.isEmpty()) {
-                Text(placeholder, color = Color(0xB3FFFFFF), fontSize = 14.sp)
+                Text(placeholder, color = ObsidianColors.MutedText, fontSize = 14.sp)
             }
             BasicTextField(
                 value = query,
@@ -154,9 +158,10 @@ private fun GlassSearchBar(
 
 @Composable
 fun SplashScreen(appName: String, onFinished: () -> Unit) {
+    val latestOnFinished by rememberUpdatedState(onFinished)
     LaunchedEffect(Unit) {
-        delay(1800)
-        onFinished()
+        delay(1700)
+        latestOnFinished()
     }
     Column(
         modifier = Modifier
@@ -179,7 +184,7 @@ fun SplashScreen(appName: String, onFinished: () -> Unit) {
                 letterSpacing = 4.sp
             )
             Spacer(Modifier.height(6.dp))
-            Text("App Hider & Vault", color = Color(0xDDF0F9FF), fontSize = 14.sp)
+            Text("App Hider & Vault", color = ObsidianColors.MutedText, fontSize = 14.sp)
         }
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -188,13 +193,13 @@ fun SplashScreen(appName: String, onFinished: () -> Unit) {
             LinearProgressIndicator(
                 modifier = Modifier
                     .fillMaxWidth(0.72f)
-                    .height(8.dp)
+                    .height(6.dp)
                     .clip(CircleShape),
                 color = Color.White,
-                trackColor = Color.White.copy(alpha = 0.25f)
+                trackColor = Color.White.copy(alpha = 0.16f)
             )
             Spacer(Modifier.height(10.dp))
-            Text("Memuat aplikasi...", color = Color(0xE6FFFFFF), fontSize = 13.sp)
+            Text("Memuat aplikasi...", color = ObsidianColors.MutedText, fontSize = 13.sp)
         }
     }
 }
@@ -205,9 +210,11 @@ fun HomeScreen(
     hiddenCount: Int,
     hasPin: Boolean,
     transparency: Float,
+    deviceOwnerMode: Boolean,
     onHiddenApps: () -> Unit,
     onAddApps: () -> Unit,
-    onSettings: () -> Unit
+    onSettings: () -> Unit,
+    onLockNow: (() -> Unit)?
 ) {
     Column(
         modifier = Modifier
@@ -219,24 +226,43 @@ fun HomeScreen(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            IconButton(
-                onClick = onSettings,
-                modifier = Modifier
-                    .size(44.dp)
-                    .glassCard(transparency, 99.dp)
-            ) {
-                Icon(Icons.Default.Settings, contentDescription = "Pengaturan", tint = Color.White)
+            Text(
+                text = if (deviceOwnerMode) "Mode Device Owner" else "Mode Normal",
+                color = ObsidianColors.MutedText,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onLockNow != null) {
+                    IconButton(
+                        onClick = onLockNow,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .darkGlassCard(transparency, 99.dp)
+                    ) {
+                        Icon(Icons.Default.Lock, contentDescription = "Kunci", tint = Color.White)
+                    }
+                }
+                IconButton(
+                    onClick = onSettings,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .darkGlassCard(transparency, 99.dp)
+                ) {
+                    Icon(Icons.Default.Settings, contentDescription = "Pengaturan", tint = Color.White)
+                }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(10.dp))
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             PadlockShieldLogo(size = 114.dp)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             Text(
                 appName,
                 color = Color.White,
@@ -245,41 +271,41 @@ fun HomeScreen(
                 letterSpacing = 3.sp
             )
             Spacer(Modifier.height(4.dp))
-            Text("App Hider & Vault", color = Color(0xE6F0F9FF), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Text("Sembunyikan Aplikasi dengan Aman", color = Color(0xCCF0F9FF), fontSize = 12.sp)
+            Text("App Hider & Vault", color = Color(0xFFD4D4D8), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text("Sembunyikan Aplikasi dengan Aman", color = ObsidianColors.MutedText, fontSize = 12.sp)
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(26.dp))
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .glassCard(transparency, 26.dp)
+                .darkGlassCard(transparency, 26.dp)
                 .clickable(onClick = onHiddenApps)
                 .padding(horizontal = 22.dp, vertical = 20.dp)
         ) {
             Column {
-                Text("Aplikasi Disembunyikan", color = Color(0xDDFFFFFF), fontSize = 14.sp)
+                Text("Aplikasi Disembunyikan", color = ObsidianColors.MutedText, fontSize = 13.sp)
                 Spacer(Modifier.height(2.dp))
-                Text("$hiddenCount", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
+                Text("$hiddenCount", color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.ExtraBold)
             }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(54.dp)
+                    .size(52.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White.copy(alpha = 0.16f))
-                    .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(16.dp))
             ) {
                 Icon(Icons.Default.VisibilityOff, contentDescription = null, tint = Color.White)
             }
         }
 
         Spacer(Modifier.height(14.dp))
-        GlassActionButton("Hidden Apps", transparency, onHiddenApps)
+        DarkActionButton("Hidden Apps", transparency, primary = true, onClick = onHiddenApps)
         Spacer(Modifier.height(12.dp))
-        GlassActionButton("Tambah Aplikasi", transparency, onAddApps)
+        DarkActionButton("Tambah Aplikasi", transparency, primary = false, onClick = onAddApps)
         Spacer(Modifier.height(16.dp))
 
         Row(
@@ -287,8 +313,12 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
-                .background(if (hasPin) AquaColors.EmeraldGlass else AquaColors.AmberGlass)
-                .border(1.dp, Color.White.copy(alpha = 0.60f), RoundedCornerShape(22.dp))
+                .background(if (hasPin) ObsidianColors.SuccessGlassBg else ObsidianColors.WarningGlassBg)
+                .border(
+                    1.dp,
+                    if (hasPin) ObsidianColors.SuccessGlassBorder else ObsidianColors.WarningGlassBorder,
+                    RoundedCornerShape(22.dp)
+                )
                 .clickable(onClick = onSettings)
                 .padding(16.dp)
         ) {
@@ -313,18 +343,18 @@ fun HomeScreen(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HiddenAppsScreen(
-    hiddenApps: List<HiddenAppEntity>,
+    hiddenApps: List<HiddenAppRecord>,
     transparency: Float,
     onBack: () -> Unit,
     onAddClick: () -> Unit,
-    onLaunch: (HiddenAppEntity) -> Unit,
-    onUnhide: (HiddenAppEntity) -> Unit,
+    onLaunch: (HiddenAppRecord) -> Unit,
+    onUnhide: (HiddenAppRecord) -> Unit,
     onOpenAll: () -> Unit
 ) {
     val context = LocalContext.current
     val repo = remember { InstalledAppsRepository(context) }
     var query by remember { mutableStateOf("") }
-    var menuApp by remember { mutableStateOf<HiddenAppEntity?>(null) }
+    var menuApp by remember { mutableStateOf<HiddenAppRecord?>(null) }
     val filtered = hiddenApps.filter {
         it.appName.contains(query, ignoreCase = true) ||
             it.packageName.contains(query, ignoreCase = true)
@@ -342,22 +372,18 @@ fun HiddenAppsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(44.dp).glassCard(transparency, 99.dp)) {
+            IconButton(onClick = onBack, modifier = Modifier.size(44.dp).darkGlassCard(transparency, 99.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Color.White)
             }
             Text("Aplikasi Tersembunyi", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            IconButton(onClick = onAddClick, modifier = Modifier.size(44.dp).glassCard(transparency, 99.dp)) {
+            IconButton(onClick = onAddClick, modifier = Modifier.size(44.dp).darkGlassCard(transparency, 99.dp)) {
                 Icon(Icons.Default.Add, contentDescription = "Tambah", tint = Color.White)
             }
         }
         Spacer(Modifier.height(14.dp))
-        GlassSearchBar(query, "Cari aplikasi...", transparency) { query = it }
+        DarkSearchBar(query, "Cari aplikasi...", transparency) { query = it }
         Spacer(Modifier.height(8.dp))
-        Text(
-            "Ketuk untuk membuka · Tekan lama untuk keluarkan",
-            color = Color(0xCCF0F9FF),
-            fontSize = 11.5.sp
-        )
+        Text("Ketuk untuk membuka · Tekan lama untuk keluarkan", color = ObsidianColors.MutedText, fontSize = 11.5.sp)
         Spacer(Modifier.height(12.dp))
 
         LazyVerticalGrid(
@@ -371,7 +397,7 @@ fun HiddenAppsScreen(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .glassCard(transparency, 20.dp)
+                        .darkGlassCard(transparency, 20.dp)
                         .combinedClickable(
                             onClick = { onLaunch(app) },
                             onLongClick = { menuApp = app }
@@ -393,25 +419,28 @@ fun HiddenAppsScreen(
         }
 
         Spacer(Modifier.height(12.dp))
-        GlassActionButton("Buka Semua", transparency, onOpenAll)
+        DarkActionButton("Buka Semua", transparency, primary = false, onClick = onOpenAll)
     }
 
     menuApp?.let { target ->
         AlertDialog(
             onDismissRequest = { menuApp = null },
+            containerColor = Color(0xFF121318),
+            titleContentColor = Color.White,
+            textContentColor = ObsidianColors.MutedText,
             title = { Text(target.appName) },
             text = { Text(target.packageName) },
             confirmButton = {
                 TextButton(onClick = {
                     menuApp = null
                     onUnhide(target)
-                }) { Text("Keluarkan") }
+                }) { Text("Keluarkan", color = Color(0xFFFCD34D)) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     menuApp = null
                     onLaunch(target)
-                }) { Text("Buka") }
+                }) { Text("Buka", color = Color.White) }
             }
         )
     }
@@ -452,14 +481,14 @@ fun AddAppsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(44.dp).glassCard(transparency, 99.dp)) {
+            IconButton(onClick = onBack, modifier = Modifier.size(44.dp).darkGlassCard(transparency, 99.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Color.White)
             }
             Text("Tambah Aplikasi", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(44.dp))
         }
         Spacer(Modifier.height(14.dp))
-        GlassSearchBar(query, "Cari nama atau package...", transparency) { query = it }
+        DarkSearchBar(query, "Cari nama atau package...", transparency) { query = it }
         Spacer(Modifier.height(12.dp))
 
         LazyColumn(
@@ -471,7 +500,7 @@ fun AddAppsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .glassCard(transparency, 20.dp, borderAlpha = if (checked) 0.9f else 0.42f)
+                        .darkGlassCard(transparency, 20.dp, borderAlpha = if (checked) 0.72f else 0.18f)
                         .clickable {
                             selected = if (checked) selected - app.packageName else selected + app.packageName
                         }
@@ -482,7 +511,7 @@ fun AddAppsScreen(
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(app.appName, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(app.packageName, color = Color(0xCCF0F9FF), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(app.packageName, color = ObsidianColors.MutedText, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.width(10.dp))
                     Box(
@@ -490,18 +519,18 @@ fun AddAppsScreen(
                             .size(26.dp)
                             .clip(CircleShape)
                             .background(if (checked) Color.White else Color.Transparent)
-                            .border(2.dp, Color.White, CircleShape),
+                            .border(2.dp, if (checked) Color.White else Color.White.copy(alpha = 0.45f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         if (checked) {
-                            Icon(Icons.Default.Check, null, tint = AquaColors.DeepSapphire, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Check, null, tint = Color(0xFF09090B), modifier = Modifier.size(16.dp))
                         }
                     }
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
-        GlassActionButton("Tambah (${selected.size})", transparency) {
+        DarkActionButton("Tambah (${selected.size})", transparency, primary = true) {
             if (selected.isNotEmpty()) {
                 onAddSelected(apps.filter { it.packageName in selected })
             }
@@ -511,7 +540,7 @@ fun AddAppsScreen(
 
 @Composable
 fun SettingsScreen(
-    prefs: VaultPrefsState,
+    state: VaultState,
     onBack: () -> Unit,
     onCreatePin: () -> Unit,
     onChangePin: () -> Unit,
@@ -519,11 +548,15 @@ fun SettingsScreen(
     onFingerprintChange: (Boolean) -> Unit,
     onAutoLockChange: (Boolean) -> Unit,
     onTimeoutChange: (LockTimeout) -> Unit,
+    onThemeChange: (DarkThemeVariant) -> Unit,
     onTransparencyChange: (Float) -> Unit,
     onHideIconChange: (Boolean) -> Unit,
     onAppNameChange: (String) -> Unit,
     onDeviceOwnerChange: (Boolean) -> Unit
 ) {
+    var showNameDialog by remember { mutableStateOf(false) }
+    var draftName by remember(state.appName) { mutableStateOf(state.appName) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -538,43 +571,44 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.size(44.dp).glassCard(prefs.transparency, 99.dp)) {
+            IconButton(onClick = onBack, modifier = Modifier.size(44.dp).darkGlassCard(state.transparency, 99.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Color.White)
             }
             Text("Pengaturan", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(44.dp))
         }
 
-        Text("Keamanan", color = Color(0xDDF0F9FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        GlassActionButton(
-            label = if (prefs.hasPin) "Ubah PIN" else "Buat PIN",
-            transparency = prefs.transparency,
-            onClick = if (prefs.hasPin) onChangePin else onCreatePin
+        Text("Keamanan", color = ObsidianColors.MutedText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        DarkActionButton(
+            label = if (state.hasPin) "Ubah PIN" else "Buat PIN",
+            transparency = state.transparency,
+            primary = true,
+            onClick = if (state.hasPin) onChangePin else onCreatePin
         )
-        if (prefs.hasPin) {
-            GlassActionButton("Hapus PIN", prefs.transparency, onDeletePin)
+        if (state.hasPin) {
+            DarkActionButton("Hapus PIN", state.transparency, primary = false, onClick = onDeletePin)
         }
-        SettingSwitchRow("Sidik Jari", prefs.fingerprintEnabled, prefs.transparency, onFingerprintChange)
-        SettingSwitchRow("Kunci Otomatis", prefs.autoLock, prefs.transparency, onAutoLockChange)
+        SettingSwitchRow("Sidik Jari", state.fingerprintEnabled, state.transparency, onFingerprintChange)
+        SettingSwitchRow("Kunci Otomatis", state.autoLock, state.transparency, onAutoLockChange)
 
-        Column(modifier = Modifier.fillMaxWidth().glassCard(prefs.transparency, 20.dp).padding(16.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().darkGlassCard(state.transparency, 20.dp).padding(16.dp)) {
             Text("Timeout Kunci", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 LockTimeout.entries.forEach { opt ->
-                    val active = prefs.timeout == opt
+                    val active = state.timeout == opt
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .weight(1f)
                             .height(38.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (active) Color.White else Color.White.copy(alpha = 0.14f))
+                            .background(if (active) Color.White else Color.White.copy(alpha = 0.08f))
                             .clickable { onTimeoutChange(opt) }
                     ) {
                         Text(
                             opt.label,
-                            color = if (active) AquaColors.DeepSapphire else Color.White,
+                            color = if (active) Color(0xFF09090B) else Color.White,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -583,28 +617,109 @@ fun SettingsScreen(
             }
         }
 
-        Text("Tampilan", color = Color(0xDDF0F9FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        Column(modifier = Modifier.fillMaxWidth().glassCard(prefs.transparency, 20.dp).padding(16.dp)) {
+        Text("Tampilan", color = ObsidianColors.MutedText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Column(modifier = Modifier.fillMaxWidth().darkGlassCard(state.transparency, 20.dp).padding(16.dp)) {
+            Text("Tema Gelap", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                DarkThemeVariant.entries.forEach { variant ->
+                    val active = state.themeVariant == variant
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (active) Color.White else Color.White.copy(alpha = 0.08f))
+                            .clickable { onThemeChange(variant) }
+                    ) {
+                        Text(
+                            variant.label,
+                            color = if (active) Color(0xFF09090B) else Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(modifier = Modifier.fillMaxWidth().darkGlassCard(state.transparency, 20.dp).padding(16.dp)) {
             Text(
-                "Efek Transparansi: ${(prefs.transparency * 100).toInt()}%",
+                "Efek Transparansi: ${(state.transparency * 100).toInt()}%",
                 color = Color.White,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp
             )
             Slider(
-                value = prefs.transparency,
+                value = state.transparency,
                 onValueChange = onTransparencyChange,
                 valueRange = 0.25f..1f,
                 colors = SliderDefaults.colors(
                     thumbColor = Color.White,
-                    activeTrackColor = Color.White
+                    activeTrackColor = Color.White,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.22f)
                 )
             )
         }
 
-        Text("Aplikasi", color = Color(0xDDF0F9FF), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        SettingSwitchRow("Sembunyikan Ikon", prefs.hideIcon, prefs.transparency, onHideIconChange)
-        SettingSwitchRow("Mode Device Owner", prefs.deviceOwnerMode, prefs.transparency, onDeviceOwnerChange)
+        Text("Aplikasi", color = ObsidianColors.MutedText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        SettingSwitchRow("Sembunyikan Ikon", state.hideIcon, state.transparency, onHideIconChange)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .darkGlassCard(state.transparency, 20.dp)
+                .clickable { showNameDialog = true }
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text("Nama Aplikasi", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(state.appName, color = ObsidianColors.MutedText, fontSize = 12.sp)
+            }
+            Text("Ubah", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+        SettingSwitchRow("Mode Device Owner", state.deviceOwnerMode, state.transparency, onDeviceOwnerChange)
+    }
+
+    if (showNameDialog) {
+        AlertDialog(
+            onDismissRequest = { showNameDialog = false },
+            containerColor = Color(0xFF121318),
+            titleContentColor = Color.White,
+            title = { Text("Ubah Nama Aplikasi") },
+            text = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
+                        .padding(12.dp)
+                ) {
+                    BasicTextField(
+                        value = draftName,
+                        onValueChange = { if (it.length <= 18) draftName = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
+                        cursorBrush = SolidColor(Color.White),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onAppNameChange(draftName)
+                    showNameDialog = false
+                }) { Text("Simpan", color = Color.White) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNameDialog = false }) {
+                    Text("Batal", color = ObsidianColors.MutedText)
+                }
+            }
+        )
     }
 }
 
@@ -618,13 +733,22 @@ private fun SettingSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .glassCard(transparency, 20.dp)
+            .darkGlassCard(transparency, 20.dp)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color(0xFF09090B),
+                checkedTrackColor = Color.White,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = Color.White.copy(alpha = 0.16f)
+            )
+        )
     }
 }
 
@@ -646,30 +770,48 @@ fun SuccessScreen(message: String, onOk: () -> Unit) {
                 modifier = Modifier
                     .size(136.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.20f))
-                    .border(1.5.dp, Color.White.copy(alpha = 0.72f), CircleShape)
+                    .background(Color.White.copy(alpha = 0.08f))
+                    .border(1.5.dp, Color.White.copy(alpha = 0.65f), CircleShape)
             ) {
                 Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(72.dp))
             }
             Spacer(Modifier.height(28.dp))
             Text("Berhasil!", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(10.dp))
-            Text(message, color = Color(0xE6FFFFFF), fontSize = 15.sp)
+            Text(message, color = ObsidianColors.MutedText, fontSize = 15.sp)
         }
-        GlassActionButton("OK", 0.85f, onOk)
+        DarkActionButton("OK", 0.85f, primary = true, onClick = onOk)
     }
 }
 
 @Composable
-private fun GlassActionButton(label: String, transparency: Float, onClick: () -> Unit) {
+private fun DarkActionButton(
+    label: String,
+    transparency: Float,
+    primary: Boolean,
+    onClick: () -> Unit
+) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxWidth()
             .height(54.dp)
-            .glassCard(transparency, 22.dp, borderAlpha = 0.56f)
+            .then(
+                if (primary) {
+                    Modifier
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color.White)
+                } else {
+                    Modifier.darkGlassCard(transparency, 22.dp, borderAlpha = 0.28f)
+                }
+            )
             .clickable(onClick = onClick)
     ) {
-        Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(
+            label,
+            color = if (primary) Color(0xFF09090B) else Color.White,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }

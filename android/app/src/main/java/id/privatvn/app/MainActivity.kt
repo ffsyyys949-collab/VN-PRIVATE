@@ -1,6 +1,8 @@
 package id.privatvn.app
 
+import android.graphics.Color
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
@@ -11,10 +13,10 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
-import id.privatvn.app.data.VaultPrefsState
+import id.privatvn.app.data.VaultState
 import id.privatvn.app.security.AppHiderManager
 import id.privatvn.app.security.BiometricHelper
-import id.privatvn.app.ui.navigation.VaultNavHost
+import id.privatvn.app.ui.navigation.VaultApp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -26,25 +28,24 @@ class MainActivity : FragmentActivity(), DefaultLifecycleObserver {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
         app = application as PrivatVnApplication
         hiderManager = AppHiderManager(this)
         lifecycle.addObserver(this)
 
         setContent {
-            val prefs by app.preferences.state.collectAsState(initial = VaultPrefsState())
-            val hiddenApps by app.database.hiddenAppDao()
-                .observeAll()
-                .collectAsState(initial = emptyList())
+            val state by app.vaultStore.state.collectAsState(initial = VaultState())
 
-            VaultNavHost(
-                prefs = prefs,
-                hiddenApps = hiddenApps,
+            VaultApp(
+                state = state,
                 isLocked = locked,
                 hiderManager = hiderManager,
-                preferences = app.preferences,
-                dao = app.database.hiddenAppDao(),
+                store = app.vaultStore,
                 onUnlockSuccess = { locked = false },
+                onLockNow = { if (state.hasPin) locked = true },
                 onRequestBiometric = { onSuccess, onError ->
                     if (BiometricHelper.canAuthenticate(this)) {
                         BiometricHelper.showPrompt(this, onSuccess, onError)
@@ -58,16 +59,16 @@ class MainActivity : FragmentActivity(), DefaultLifecycleObserver {
 
     override fun onStop(owner: LifecycleOwner) {
         lifecycleScope.launch {
-            val current = app.preferences.state.first()
+            val current = app.vaultStore.state.first()
             if (current.hasPin && current.autoLock) {
-                app.preferences.recordBackgroundTime(System.currentTimeMillis())
+                app.vaultStore.recordBackgroundTime(System.currentTimeMillis())
             }
         }
     }
 
     override fun onStart(owner: LifecycleOwner) {
         lifecycleScope.launch {
-            val current = app.preferences.state.first()
+            val current = app.vaultStore.state.first()
             if (current.hasPin && current.autoLock && current.lastBackgroundAt > 0L) {
                 val elapsed = System.currentTimeMillis() - current.lastBackgroundAt
                 if (elapsed >= current.timeout.durationMs) {

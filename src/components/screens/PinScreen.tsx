@@ -115,7 +115,7 @@ export function PinScreen({
         ) : (
           <div className="h-11 w-11" aria-hidden="true" />
         )}
-        <span className="text-xs font-semibold tracking-[0.16em] text-sky-100/85">
+        <span className="text-xs font-semibold tracking-[0.16em] text-zinc-400">
           {appName}
         </span>
         <div className="h-11 w-11" aria-hidden="true" />
@@ -127,7 +127,7 @@ export function PinScreen({
         <h1 className="mt-4 text-2xl font-bold tracking-tight text-white">
           {copy.title}
         </h1>
-        <p className="mt-1.5 max-w-[260px] text-xs font-medium text-sky-100/85">
+        <p className="mt-1.5 max-w-[260px] text-xs font-medium text-zinc-400">
           {copy.subtitle}
         </p>
 
@@ -143,15 +143,15 @@ export function PinScreen({
                 key={index}
                 className={`h-4 w-4 rounded-full border-2 transition-all duration-150 ${
                   filled
-                    ? 'scale-110 border-white bg-white shadow-[0_0_14px_rgba(255,255,255,0.85)]'
-                    : 'border-white/65 bg-white/10'
+                    ? 'scale-110 border-white bg-white shadow-[0_0_14px_rgba(255,255,255,0.65)]'
+                    : 'border-white/35 bg-white/5'
                 }`}
               />
             );
           })}
         </div>
 
-        <div className="mt-3 min-h-[18px] text-xs font-semibold text-amber-100">
+        <div className="mt-3 min-h-[18px] text-xs font-semibold text-amber-200">
           {bioActive
             ? 'Memverifikasi sidik jari...'
             : errorMsg ?? ''}

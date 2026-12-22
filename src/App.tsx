@@ -49,7 +49,7 @@ const DEFAULT_STATE: VaultPersistedState = {
     fingerprintEnabled: true,
   },
   appearance: {
-    theme: 'ocean',
+    theme: 'obsidian',
     transparency: 80,
   },
   appOptions: {
@@ -61,11 +61,15 @@ const DEFAULT_STATE: VaultPersistedState = {
   lastBackgroundAt: null,
 };
 
+const VALID_THEMES = new Set(['obsidian', 'graphite', 'charcoal']);
+
 function loadInitialState(): VaultPersistedState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_STATE;
     const parsed = JSON.parse(raw) as Partial<VaultPersistedState>;
+    const rawTheme = parsed.appearance?.theme;
+    const safeTheme = rawTheme && VALID_THEMES.has(rawTheme) ? rawTheme : 'obsidian';
     return {
       hiddenPackages: Array.isArray(parsed.hiddenPackages)
         ? parsed.hiddenPackages
@@ -77,6 +81,7 @@ function loadInitialState(): VaultPersistedState {
       appearance: {
         ...DEFAULT_STATE.appearance,
         ...(parsed.appearance ?? {}),
+        theme: safeTheme,
       },
       appOptions: {
         ...DEFAULT_STATE.appOptions,
@@ -464,9 +469,9 @@ export default function App() {
   return (
     <div
       style={glassStyle}
-      className="relative min-h-[100dvh] w-full overflow-x-hidden bg-[#062d61] text-white"
+      className="relative min-h-[100dvh] w-full overflow-x-hidden bg-[#050507] text-white"
     >
-      {/* Full-viewport ambient underwater backdrop */}
+      {/* Full-viewport ambient obsidian dark glass backdrop */}
       <WaterBackdrop theme={vault.appearance.theme} />
 
       {/* MOBILE: Pure 100% Full-Screen PRIVAT VN Android Experience + Kotlin ZIP Access */}
@@ -502,12 +507,12 @@ export default function App() {
       {/* DESKTOP: Balanced Full-Width Studio with Live App + Complete Kotlin Code */}
       <div className="relative z-10 hidden min-h-screen w-full flex-col lg:flex">
         {/* Clean 3-Zone Top Bar */}
-        <header className="flex items-center justify-between gap-8 px-10 py-4 border-b border-white/15 bg-[#042451]/25 backdrop-blur-md">
+        <header className="flex items-center justify-between gap-8 px-10 py-4 border-b border-white/10 bg-[#050507]/70 backdrop-blur-md">
           <span className="text-lg font-extrabold tracking-[0.12em] text-white whitespace-nowrap shrink-0">
             PRIVAT VN
           </span>
 
-          <nav className="flex items-center gap-6 text-sm font-medium text-sky-100/90">
+          <nav className="flex items-center gap-6 text-sm font-medium text-zinc-400">
             <button
               type="button"
               onClick={() => setWorkspaceTab('preview')}
@@ -564,7 +569,7 @@ export default function App() {
         {workspaceTab === 'preview' ? (
           <main className="mx-auto flex w-full max-w-[1240px] flex-1 items-center justify-center gap-12 px-10 py-8">
             {/* Live Interactive Full-Screen Phone Canvas */}
-            <div className="relative h-[min(812px,calc(100vh-124px))] w-[390px] shrink-0 overflow-hidden rounded-[42px] border border-white/45 shadow-[0_28px_80px_rgba(2,22,56,0.52)]">
+            <div className="relative h-[min(812px,calc(100vh-124px))] w-[390px] shrink-0 overflow-hidden rounded-[42px] border border-white/25 bg-[#050507] shadow-[0_28px_80px_rgba(0,0,0,0.82)]">
               <WaterBackdrop theme={vault.appearance.theme} compact />
               <div className="relative z-10 h-full w-full">
                 {renderPhoneScreen()}
@@ -581,8 +586,8 @@ export default function App() {
                 <h1 className="text-4xl font-extrabold leading-tight tracking-tight text-white [text-wrap:balance]">
                   PRIVAT VN
                 </h1>
-                <p className="mt-2.5 text-[15px] leading-relaxed text-sky-100/90">
-                  Prototipe interaktif penuh dan paket kode sumber Android native Kotlin + Jetpack Compose dengan tema biru air transparan glassmorphism.
+                <p className="mt-2.5 text-[15px] leading-relaxed text-zinc-300">
+                  Prototipe interaktif penuh dan proyek Android native Kotlin + Jetpack Compose bertema hitam obsidian yang dibangun ulang tanpa KSP atau Room agar bebas error saat dikompilasi.
                 </p>
               </div>
 
@@ -608,7 +613,7 @@ export default function App() {
                         ? 'Status Keamanan: Aktif (PIN SHA-256)'
                         : 'Status Keamanan: Belum Aktif'}
                     </p>
-                    <p className="text-xs text-sky-100/80">
+                    <p className="text-xs text-zinc-400">
                       {hasPin
                         ? `Kunci Otomatis: ${vault.security.autoLock ? 'Aktif' : 'Nonaktif'} · Timeout: ${TIMEOUT_LABELS[vault.security.timeout]}`
                         : 'Pertama dibuka langsung ke Beranda tanpa meminta PIN.'}
@@ -616,31 +621,31 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="mt-5 grid grid-cols-3 gap-3 border-t border-white/15 pt-4 text-center">
+                <div className="mt-5 grid grid-cols-3 gap-3 border-t border-white/10 pt-4 text-center">
                   <div>
                     <p className="text-2xl font-extrabold tabular-nums text-white">
                       {hiddenApps.length}
                     </p>
-                    <p className="text-[11px] text-sky-100/75">Disembunyikan</p>
+                    <p className="text-[11px] text-zinc-400">Disembunyikan</p>
                   </div>
                   <div>
                     <p className="text-2xl font-extrabold tabular-nums text-white">
                       {vault.appearance.transparency}%
                     </p>
-                    <p className="text-[11px] text-sky-100/75">Transparansi</p>
+                    <p className="text-[11px] text-zinc-400">Transparansi</p>
                   </div>
                   <div>
                     <p className="text-2xl font-extrabold tabular-nums text-white">
                       5
                     </p>
-                    <p className="text-[11px] text-sky-100/75">Digit PIN</p>
+                    <p className="text-[11px] text-zinc-400">Digit PIN</p>
                   </div>
                 </div>
               </div>
 
               {/* Flow Verification Actions */}
               <div className="glass-surface rounded-[26px] p-5">
-                <p className="mb-3 text-xs font-semibold tracking-wide text-sky-100/85">
+                <p className="mb-3 text-xs font-semibold tracking-wide text-zinc-300">
                   Uji Alur Kunci &amp; Lifecycle
                 </p>
                 <div className="grid grid-cols-2 gap-2.5">
@@ -681,17 +686,17 @@ export default function App() {
               </div>
 
               {/* Concise Native Tech Specs */}
-              <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 px-1 text-xs text-sky-100/90">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 px-1 text-xs text-zinc-300">
                 {[
                   'Kotlin + Jetpack Compose',
-                  'Room DB + DataStore Prefs',
+                  'DataStore Terpadu (Tanpa KSP)',
                   'SHA-256 Salted PIN Hash',
                   'BiometricPrompt Sidik Jari',
                   'QUERY_ALL_PACKAGES',
                   'DevicePolicyManager Opsional',
                 ].map((item) => (
                   <div key={item} className="flex items-center gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-sky-200" />
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-zinc-200" />
                     <span>{item}</span>
                   </div>
                 ))}
