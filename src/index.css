@@ -1,0 +1,241 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    font-family: var(--font-sans);
+    background-color: #062d61;
+    color: #ffffff;
+  }
+}
+
+/* Custom aqua glass scrollbar */
+.aqua-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.aqua-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.aqua-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.28);
+  border-radius: 9999px;
+}
+.aqua-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.45);
+}
+
+/* Glassmorphism range slider */
+input[type="range"].aqua-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.24);
+  outline: none;
+}
+input[type="range"].aqua-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #bae6fd 65%, #38bdf8 100%);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 12px rgba(2, 44, 102, 0.45);
+  cursor: pointer;
+}
+input[type="range"].aqua-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #bae6fd 65%, #38bdf8 100%);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 12px rgba(2, 44, 102, 0.45);
+  cursor: pointer;
+}
+
+/* Rising bubbles animation (compositor transform + opacity only) */
+@keyframes bubbleRise {
+  0% {
+    transform: translate3d(0, 18px, 0) scale(0.85);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.72;
+  }
+  80% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translate3d(var(--drift, 14px), -105vh, 0) scale(1.12);
+    opacity: 0;
+  }
+}
+
+@keyframes waveDriftA {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-4%, 6px, 0);
+  }
+}
+
+@keyframes waveDriftB {
+  0%,
+  100% {
+    transform: translate3d(-3%, 2px, 0);
+  }
+  50% {
+    transform: translate3d(2%, -5px, 0);
+  }
+}
+
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes pinShake {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-9px, 0, 0);
+  }
+  40% {
+    transform: translate3d(9px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-6px, 0, 0);
+  }
+  80% {
+    transform: translate3d(6px, 0, 0);
+  }
+}
+
+@keyframes screenFadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes checkPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes orbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-bubble {
+  animation: bubbleRise var(--dur, 14s) linear var(--delay, 0s) infinite;
+}
+.animate-wave-a {
+  animation: waveDriftA 11s ease-in-out infinite;
+}
+.animate-wave-b {
+  animation: waveDriftB 14s ease-in-out infinite;
+}
+.animate-float-slow {
+  animation: floatSlow 4.8s ease-in-out infinite;
+}
+.animate-pin-shake {
+  animation: pinShake 0.36s ease-in-out;
+}
+.animate-screen-in {
+  animation: screenFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.animate-check-pop {
+  animation: checkPop 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.animate-orbit-slow {
+  animation: orbitSpin 18s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-bubble,
+  .animate-wave-a,
+  .animate-wave-b,
+  .animate-float-slow,
+  .animate-orbit-slow {
+    animation: none !important;
+  }
+}
+
+/* Tactile glass surfaces tuned with dynamic CSS vars */
+.glass-surface {
+  background: rgba(255, 255, 255, calc(var(--glass-alpha, 0.8) * 0.22));
+  border: 1px solid rgba(255, 255, 255, calc(0.24 + var(--glass-alpha, 0.8) * 0.22));
+  backdrop-filter: blur(calc(8px + var(--glass-alpha, 0.8) * 16px));
+  -webkit-backdrop-filter: blur(calc(8px + var(--glass-alpha, 0.8) * 16px));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 12px 32px rgba(4, 32, 78, 0.26);
+}
+
+.glass-surface-strong {
+  background: rgba(255, 255, 255, calc(var(--glass-alpha, 0.8) * 0.29));
+  border: 1px solid rgba(255, 255, 255, calc(0.32 + var(--glass-alpha, 0.8) * 0.24));
+  backdrop-filter: blur(calc(10px + var(--glass-alpha, 0.8) * 18px));
+  -webkit-backdrop-filter: blur(calc(10px + var(--glass-alpha, 0.8) * 18px));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 14px 36px rgba(4, 32, 78, 0.32);
+}
+
+.glass-button {
+  background: rgba(255, 255, 255, calc(var(--glass-alpha, 0.8) * 0.25));
+  border: 1px solid rgba(255, 255, 255, calc(0.34 + var(--glass-alpha, 0.8) * 0.24));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    0 8px 22px rgba(3, 31, 76, 0.24);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), background-color 160ms ease, border-color 160ms ease;
+}
+
+.glass-button:hover {
+  background: rgba(255, 255, 255, calc(var(--glass-alpha, 0.8) * 0.35));
+  border-color: rgba(255, 255, 255, 0.72);
+}
+
+.glass-button:active {
+  transform: scale(0.97);
+}
