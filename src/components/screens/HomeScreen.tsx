@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   ChevronRight,
+  Code2,
   EyeOff,
   Plus,
   Settings,
@@ -21,6 +22,7 @@ interface HomeScreenProps {
   onOpenSettings: () => void;
   onGoCreatePin: () => void;
   onLockNow?: () => void;
+  onOpenKotlinCode?: () => void;
 }
 
 export function HomeScreen({
@@ -34,6 +36,7 @@ export function HomeScreen({
   onOpenSettings,
   onGoCreatePin,
   onLockNow,
+  onOpenKotlinCode,
 }: HomeScreenProps) {
   return (
     <div className="animate-screen-in relative z-10 flex h-full w-full flex-col overflow-y-auto aqua-scroll px-5 pb-12 pt-5">
@@ -44,6 +47,17 @@ export function HomeScreen({
         </div>
 
         <div className="flex items-center gap-2">
+          {onOpenKotlinCode && (
+            <button
+              type="button"
+              onClick={onOpenKotlinCode}
+              aria-label="Kode Kotlin dan Unduh ZIP"
+              title="Kode Kotlin & Unduh ZIP"
+              className="glass-button flex h-11 w-11 items-center justify-center rounded-full text-white lg:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+            >
+              <Code2 className="h-[18px] w-[18px]" strokeWidth={2.1} />
+            </button>
+          )}
           {hasPin && onLockNow && (
             <button
               type="button"

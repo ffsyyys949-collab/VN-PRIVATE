@@ -389,6 +389,7 @@ export default function App() {
             onOpenSettings={() => setScreen('settings')}
             onGoCreatePin={() => setScreen('settings')}
             onLockNow={hasPin ? simulateLockNow : undefined}
+            onOpenKotlinCode={() => setWorkspaceTab('kotlin')}
           />
         );
       case 'hidden':
@@ -468,13 +469,34 @@ export default function App() {
       {/* Full-viewport ambient underwater backdrop */}
       <WaterBackdrop theme={vault.appearance.theme} />
 
-      {/* MOBILE: Pure 100% Full-Screen PRIVAT VN Android Experience */}
+      {/* MOBILE: Pure 100% Full-Screen PRIVAT VN Android Experience + Kotlin ZIP Access */}
       <div className="relative z-10 flex h-[100dvh] w-full flex-col lg:hidden">
-        {renderPhoneScreen()}
-        <LauncherTutorialModal
-          open={tutorialOpen}
-          onClose={() => setTutorialOpen(false)}
-        />
+        {workspaceTab === 'kotlin' ? (
+          <div className="flex h-full w-full flex-col p-3">
+            <div className="mb-2 flex items-center justify-between px-1">
+              <button
+                type="button"
+                onClick={() => setWorkspaceTab('preview')}
+                className="glass-button flex min-h-[40px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold text-white"
+              >
+                <Smartphone className="h-4 w-4" />
+                <span>Kembali ke Aplikasi</span>
+              </button>
+              <span className="text-xs font-bold text-white/90">Kode Kotlin &amp; ZIP</span>
+            </div>
+            <div className="min-h-0 flex-1">
+              <KotlinCodeViewer />
+            </div>
+          </div>
+        ) : (
+          <>
+            {renderPhoneScreen()}
+            <LauncherTutorialModal
+              open={tutorialOpen}
+              onClose={() => setTutorialOpen(false)}
+            />
+          </>
+        )}
       </div>
 
       {/* DESKTOP: Balanced Full-Width Studio with Live App + Complete Kotlin Code */}

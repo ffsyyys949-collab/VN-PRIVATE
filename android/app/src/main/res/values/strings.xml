@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">PRIVAT VN</string>
+    <string name="device_admin_desc">Digunakan opsional pada Mode Device Owner untuk menyembunyikan aplikasi menggunakan DevicePolicyManager.setApplicationHidden().</string>
+</resources>
