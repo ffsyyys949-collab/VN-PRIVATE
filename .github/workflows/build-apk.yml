@@ -16,9 +16,6 @@ jobs:
   build-apk:
     name: Compile Android Debug APK
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: android
 
     steps:
       - name: Checkout repository
@@ -35,17 +32,55 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Ensure Android SDK 35 is installed
+      - name: Configure Android SDK 35
         run: |
-          SDK_MANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$ANDROID_SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK" >> "$GITHUB_ENV"
+          echo "sdk.dir=$ANDROID_SDK" > android/local.properties
+
+          SDK_MANAGER="$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDK_MANAGER" ]; then
-            SDK_MANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"
+            SDK_MANAGER="$(find "$ANDROID_SDK/cmdline-tools" -name sdkmanager -type f 2>/dev/null | head -n 1)"
           fi
-          yes | "$SDK_MANAGER" --licenses > /dev/null || true
+          if [ -z "$SDK_MANAGER" ] || [ ! -x "$SDK_MANAGER" ]; then
+            echo "ERROR: sdkmanager not found under $ANDROID_SDK"
+            exit 1
+          fi
+          yes | "$SDK_MANAGER" --licenses > /dev/null 2>&1 || true
           "$SDK_MANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+        working-directory: android
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build-output.log
+
+      - name: Write error summary on failure
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo "### Gradle Build Error Log"
+            echo '```text'
+            if [ -f android/build-output.log ]; then
+              grep -nE "FAILURE:|What went wrong:|> Task .* FAILED|e: |ERROR:|Exception" android/build-output.log | tail -n 80 || true
+              echo "--- LAST 80 LINES ---"
+              tail -n 80 android/build-output.log
+            else
+              echo "build-output.log tidak ditemukan (error terjadi sebelum Gradle berjalan)."
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Build Log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PRIVAT-VN-BUILD-LOG
+          path: android/build-output.log
+          if-no-files-found: ignore
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4

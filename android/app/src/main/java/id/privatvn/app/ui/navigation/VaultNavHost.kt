@@ -56,7 +56,7 @@ fun VaultNavHost(
                     ok
                 },
                 onFingerprintClick = {
-                    onRequestBiometric(onUnlockSuccess) {}
+                    onRequestBiometric(onUnlockSuccess, {})
                 }
             )
             return@WaterGlassBackground
